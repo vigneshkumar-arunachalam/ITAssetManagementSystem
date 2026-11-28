@@ -1,0 +1,45 @@
+// src/config/api.js
+const API_BASE_URL = import.meta.env.VITE_API_URL || '/ASSETAPI/api';
+
+export const API_URLS = {
+    base: API_BASE_URL,
+    employees: `${API_BASE_URL}/employees`,
+    locations: `${API_BASE_URL}/locations`,
+    departments: `${API_BASE_URL}/departments`,
+    designations: `${API_BASE_URL}/designations`,
+    employeesDropdown: `${API_BASE_URL}/employees/dropdown`,
+
+    // ✅ Asset master data endpoints - ADD THESE
+    assetstatuses: `${API_BASE_URL}/assetstatuses`,
+    assetconditions: `${API_BASE_URL}/assetconditions`,
+    warrantystatuses: `${API_BASE_URL}/warrantystatuses`,
+
+    spareDetails: `${API_BASE_URL}/spare-details`,
+
+
+
+    // ✅ Make sure this is plural - "assettypes"
+    assettypes: `${API_BASE_URL}/assettypes`,  // ✅ Correct
+
+    // Asset endpoints
+    assets: `${API_BASE_URL}/assets`,
+    assetNextNumber: `${API_BASE_URL}/assets/next-number`,  // ✅ Add
+    dashboardLookups: `${API_BASE_URL}/assets/dashboard/lookups`,
+    dashboardMetrics: `${API_BASE_URL}/assets/dashboard/metrics`,
+
+    assetTransfers: `${API_BASE_URL}/asset-transfers`,
+
+    assetLog: `${API_BASE_URL}/asset-transfers/asset-log`,   // ✅ ADD THIS LINE
+
+    tickets: `${API_BASE_URL}/tickets`,
+    login: `${API_BASE_URL}/login`,
+    changePassword: `${API_BASE_URL}/change-password`,
+  
+    // ✅ Vendor endpoints (added)
+    vendors: `${API_BASE_URL}/vendors`,
+    vendorById: (id) => `${API_BASE_URL}/vendors/${id}`,                    // ✅ ADD
+    vendorReactivate: (id) => `${API_BASE_URL}/vendors/${id}/reactivate`,  // ✅ ADD
+
+};
+
+export default API_URLS;

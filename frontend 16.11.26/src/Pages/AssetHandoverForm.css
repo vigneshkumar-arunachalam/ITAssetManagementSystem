@@ -1,0 +1,161 @@
+/* Screen view */
+.handover-page {
+  padding: 24px;
+  background: #f1f5f9;
+  min-height: 100vh;
+}
+
+.handover-toolbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  max-width: 800px;
+  margin: 0 auto 16px auto;
+}
+
+.btn-primary,
+.btn-secondary {
+  padding: 10px 18px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+}
+.btn-primary { background: #2563eb; color: #fff; }
+.btn-secondary {
+  background: #fff;
+  color: #334155;
+  border: 1px solid #d1d5db;
+}
+
+/* The printable sheet */
+.handover-sheet {
+  max-width: 800px;
+  margin: 0 auto;
+  background: #fff;
+  padding: 32px;
+  font-family: Arial, Helvetica, sans-serif;
+  color: #111;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+}
+
+/* Header table: logo + title */
+.form-header {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 20px;
+}
+.form-header td {
+  border: 1px solid #111;
+  padding: 8px 12px;
+  vertical-align: middle;
+}
+.logo-cell { width: 15%; text-align: left; }
+.logo { max-height: 44px; }
+.title-cell {
+  text-align: center;
+  font-weight: 700;
+  font-size:x-large;
+  letter-spacing: 0.5px;
+  
+}
+
+/* Meta block */
+.meta-block p {
+  margin: 6px 0;
+  font-size: 13px;
+  line-height: 2;
+}
+.doc-no {
+  font-weight: 700;
+  font-size: 13px;
+  margin-bottom: 14px !important;
+}
+.caption {
+  margin-top: 16px !important;
+  font-size: 13px;
+}
+
+/* Asset table */
+.asset-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+}
+.asset-table th,
+.asset-table td {
+  border: 1px solid #111;
+  padding: 6px 8px;
+  font-size: 12px;
+  vertical-align: top;
+  text-align: left;
+}
+.asset-table th {
+  background: #f3f4f6;
+  font-weight: 700;
+  text-align: center;
+}
+.config-line {
+  margin: 2px 0;
+  text-decoration: underline;
+}
+.manual-label {
+  font-style: italic;
+  color: #555;
+  font-size: 11px;
+  margin-top: 2px;
+}
+
+/* Signatures */
+.signatures {
+  display: flex;
+    justify-content: space-between;
+    margin-top: 120px;
+    font-size: 12px;
+    margin-right: 40px;
+}
+/* .sig-col { width: 45%; } */
+sig-col2 { height:40px }
+.sig-blank { height: 20px; }
+.sig-label {
+  font-weight: 600;
+  border-top: 1px solid transparent;
+}
+
+/* ============================================
+   PRINT — hide chrome, tighten margins
+   ============================================ */
+@media print {
+  /* hide sidebar and toolbar */
+  .no-print,
+  nav.sidebar,
+  aside,
+  header {
+    display: none !important;
+  }
+
+  body {
+    background: #fff !important;
+  }
+
+  .handover-page {
+    padding: 0 !important;
+    background: #fff !important;
+    min-height: fit-content;
+  }
+
+  .handover-sheet {
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+    border-radius: 0;
+  }
+
+  @page {
+    size: A4;
+    margin: 12mm;
+  }
+}

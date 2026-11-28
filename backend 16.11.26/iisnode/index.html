@@ -1,0 +1,87 @@
+<html>
+<head>
+    <title>iisnode logs</title>
+    <style type="text/css">
+        body
+        {
+            font-family: "Trebuchet MS" , Arial, Helvetica, sans-serif;
+        }
+        table
+        {
+            border-collapse: collapse;
+        }
+        td, th
+        {
+            border: 1px solid lightgray;
+            padding: 3px 7px 2px 7px;
+        }
+        th
+        {
+            text-align: left;
+            padding-top: 5px;
+            padding-bottom: 4px;
+            background-color: Gray;
+            color: #ffffff;
+        }
+        td.stderr
+        {
+            color: Red;
+        }
+    </style>
+</head>
+<body>
+    <table id="logFilesTable">
+        <tr>
+            <th>
+                Computer name
+            </th>
+            <th>
+                PID
+            </th>
+            <th>
+                Type
+            </th>
+            <th>
+                Created
+            </th>
+            <th>
+                Link
+            </th>
+        </tr>
+    </table>
+    <p id="lastUpdated"></p>
+    <script type="text/javascript">
+
+        // this is replaced with actual data at runtime by code in interceptor.js
+        var logFiles = [{"file":"BQ5RKL3-23772-stderr-1792496800652.txt","computername":"BQ5RKL3","pid":23772,"type":"stderr","created":1792496800652},{"file":"BQ5RKL3-23772-stdout-1792496800651.txt","computername":"BQ5RKL3","pid":23772,"type":"stdout","created":1792496800651},{"file":"BQ5RKL3-25852-stderr-1792489926087.txt","computername":"BQ5RKL3","pid":25852,"type":"stderr","created":1792489926087},{"file":"BQ5RKL3-25852-stdout-1792489926087.txt","computername":"BQ5RKL3","pid":25852,"type":"stdout","created":1792489926087},{"file":"BQ5RKL3-26736-stderr-1792494513140.txt","computername":"BQ5RKL3","pid":26736,"type":"stderr","created":1792494513140},{"file":"BQ5RKL3-26736-stdout-1792494513139.txt","computername":"BQ5RKL3","pid":26736,"type":"stdout","created":1792494513139},{"file":"BQ5RKL3-27064-stderr-1792494679897.txt","computername":"BQ5RKL3","pid":27064,"type":"stderr","created":1792494679897},{"file":"BQ5RKL3-27064-stdout-1792494679896.txt","computername":"BQ5RKL3","pid":27064,"type":"stdout","created":1792494679896},{"file":"BQ5RKL3-27232-stderr-1792493446702.txt","computername":"BQ5RKL3","pid":27232,"type":"stderr","created":1792493446702},{"file":"BQ5RKL3-27232-stdout-1792493446701.txt","computername":"BQ5RKL3","pid":27232,"type":"stdout","created":1792493446701},{"file":"BQ5RKL3-9916-stderr-1792497084411.txt","computername":"BQ5RKL3","pid":9916,"type":"stderr","created":1792497084411},{"file":"BQ5RKL3-9916-stdout-1792497084410.txt","computername":"BQ5RKL3","pid":9916,"type":"stdout","created":1792497084410}];
+        var lastUpdated = 1792497087519;
+        var date = new Date();
+
+        date.setTime(lastUpdated);
+        document.getElementById('lastUpdated').innerHTML = 'Index was last updated ' + date;
+
+        logFiles.sort(function (a, b) {
+            return b.created - a.created;
+        });
+
+        var logFilesTable = document.getElementById("logFilesTable");
+        for (var i = 0; i < logFiles.length; i++) {
+            var logFile = logFiles[i];
+            date.setTime(logFile.created);
+            var row = logFilesTable.insertRow(-1);
+            var computerNameCell = row.insertCell(0);
+            var pidCell = row.insertCell(1);
+            var typeCell = row.insertCell(2);
+            var dateCell = row.insertCell(3);
+            var logCell = row.insertCell(4);
+            computerNameCell.innerHTML = logFile.computername;
+            pidCell.innerHTML = logFile.pid.toString();
+            typeCell.innerHTML = logFile.type;
+            typeCell.setAttribute('class', logFile.type);
+            dateCell.innerHTML = date.toString();
+            logCell.innerHTML = '<a href="' + logFile.file + '">log</a>';
+        };
+
+    </script>
+</body>
+</html>

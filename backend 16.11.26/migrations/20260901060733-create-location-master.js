@@ -1,0 +1,66 @@
+'use strict';
+module.exports = {
+  async up(queryInterface, Sequelize) {
+    await queryInterface.createTable('LocationMasters', {
+      id: {
+        allowNull: false,
+        autoIncrement: true,
+        primaryKey: true,
+        type: Sequelize.INTEGER
+      },
+      locationName: {
+        type: Sequelize.STRING(100),
+        allowNull: false
+      },
+      locationCode: {
+        type: Sequelize.STRING(20),
+        allowNull: false,
+        unique: true
+      },
+      isActive: {
+        type: Sequelize.BOOLEAN,
+        defaultValue: true
+      },
+      createdAt: {
+        allowNull: false,
+        type: Sequelize.DATE,
+        defaultValue: Sequelize.literal('GETDATE()')
+      },
+      updatedAt: {
+        allowNull: false,
+        type: Sequelize.DATE,
+        defaultValue: Sequelize.literal('GETDATE()')
+      }
+    });
+  },
+
+  async down(queryInterface, Sequelize) {
+    // Drop foreign keys from AssetMasters that reference this table
+    try {
+      await queryInterface.sequelize.query(`
+        IF EXISTS (SELECT * FROM sys.foreign_keys WHERE name = 'fk_asset_location')
+          ALTER TABLE AssetMasters DROP CONSTRAINT fk_asset_location
+      `);
+      console.log('✅ Dropped foreign key: fk_asset_location');
+    } catch (error) {
+      console.log('⚠️ Could not drop foreign key fk_asset_location:', error.message);
+    }
+
+    // Drop all foreign keys referencing LocationMasters
+    try {
+      await queryInterface.sequelize.query(`
+        DECLARE @sql NVARCHAR(MAX) = ''
+        SELECT @sql = @sql + 'ALTER TABLE ' + QUOTENAME(OBJECT_SCHEMA_NAME(parent_object_id)) + '.' + QUOTENAME(OBJECT_NAME(parent_object_id)) + ' DROP CONSTRAINT ' + QUOTENAME(name) + ';'
+        FROM sys.foreign_keys
+        WHERE referenced_object_id = OBJECT_ID('LocationMasters')
+        EXEC sp_executesql @sql
+      `);
+      console.log('✅ Dropped all foreign keys referencing LocationMasters');
+    } catch (error) {
+      console.log('⚠️ Could not drop some foreign keys:', error.message);
+    }
+
+    await queryInterface.dropTable('LocationMasters');
+    console.log('✅ LocationMasters table dropped');
+  }
+};
