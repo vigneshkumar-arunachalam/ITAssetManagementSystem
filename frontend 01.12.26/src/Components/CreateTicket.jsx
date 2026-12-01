@@ -1,7 +1,13 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import API_URLS from '../config/api';
-
+const INITIAL_HARDWAREISSUE = [
+  [
+    'RAM Issue','SSD Issue','Motherboard Issue','Power Supply Issue','Display Issue','Keyboard Issue','Mouse Issue','Battery Issue','Other'
+    
+  ]
+  
+];
 export default function CreateTicket({ onCancel, onSuccess }) {
   const [config, setConfig] = useState(null);
   const [error, setError] = useState('');
@@ -18,11 +24,12 @@ export default function CreateTicket({ onCancel, onSuccess }) {
   useEffect(() => {
     axios.get(`${API_URLS.tickets}/config`)
       .then(res => setConfig(res.data))
+      
       .catch(requestError => {
         setError(requestError.response?.data?.message || 'Unable to load ticket options.');
       });
   }, []);
-
+console.log('setConfig', setConfig);
   // Asset Autocomplete search
   useEffect(() => {
     if (search.length > 1) {

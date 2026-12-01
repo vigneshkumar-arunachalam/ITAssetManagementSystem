@@ -7,7 +7,8 @@ import tailwindcss from '@tailwindcss/vite' // Add this line
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, cwd(), '')
   const apiOrigin = new URL(
-    env.VITE_API_URL || 'http://localhost:5000/ASSETAPI/api',
+    env.VITE_API_URL || '/ASSETAPI/api',
+    'http://localhost:5000',
   ).origin
 
   return {

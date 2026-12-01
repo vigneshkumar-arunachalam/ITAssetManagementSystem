@@ -9,6 +9,11 @@ const menuSections = [
     icon: '▤',
     path: '/assetdetails',        // ✅ direct link (no children)
   },
+    {
+    title: 'IT Helpdesk',
+    icon: '🎧', // You can also use '🛠️' or '💬'
+    path: '/ithelpdesk',        // ✅ direct link (no children)
+  },
    {
     title: 'Dashboard',
     icon: '⊞',

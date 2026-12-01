@@ -13,6 +13,7 @@ import IdleForm from './Pages/IdleForm';
 import InUseList from './Pages/InUseList';
 import InUseForm from './Pages/InUseForm';
 import AssetDashboard from './Components/AssetDashboard';
+import TicketListDetails from './Pages/TicketListDetails'
 
 // Asset Transfer flow
 import { AssetTransferProvider } from './context/AssetTransferContext';
@@ -44,6 +45,7 @@ import AssetTakeoverForm from './Pages/AssetTakeoverForm';
 
 
 import TicketList from './Components/TicketList';
+
 
 import './App.css';
 
@@ -352,6 +354,9 @@ function App() {
           />
 
           {/* ============ Other pages ============ */}
+
+          <Route path="ithelpdesk" element={<TicketListDetails /> }></Route>
+   
           <Route path="/purchase-orders" element={<PurchaseOrder />} />
           <Route path="/asset-test" element={<AssetTestPage />} />
           <Route path="/employeedetails" element={<EmployeeDetailPage />} />
