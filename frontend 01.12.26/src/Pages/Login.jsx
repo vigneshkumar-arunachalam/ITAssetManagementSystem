@@ -43,6 +43,9 @@ export default function Login() {
       localStorage.setItem('isAuthenticated', 'true');
       localStorage.setItem('name', data.name);
       localStorage.setItem('role', data.role);
+         localStorage.setItem('employeeCode', data.employeeCode);
+      localStorage.setItem('employeeID', data.employeeID);
+      
 
      // alert('Login successful!');
       navigate('/assetdetails');

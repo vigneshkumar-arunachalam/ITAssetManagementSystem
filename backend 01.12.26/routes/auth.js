@@ -53,13 +53,16 @@ router.post('/login', async (req, res) => {
 
         const userRole = employee.role ? employee.role.trim() : 'Employee';
         const displayName = employee.employeeName ? employee.employeeName.trim() : username;
-
+const displayEmployeeID = employee.id ? employee.id.toString().trim() : null;
+const displayEmployeeCode = employee.employeeCode ? employee.employeeCode.toString().trim() : null;
         const token = jwt.sign({ id: employee.id, role: userRole }, JWT_SECRET, { expiresIn: '8h' });
 
         return res.status(200).json({
             success: true,
             token,
             name: displayName,
+            employeeID: displayEmployeeID,
+            employeeCode: displayEmployeeCode,
             role: userRole
         });
 

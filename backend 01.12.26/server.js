@@ -35,6 +35,8 @@ const spareDetailsRoutes = require('./routes/spareDetailsRoutes');
 const vendorRoutes = require('./routes/vendorRoutes');
 
 const ticketRoutes=require('./routes/ticketRoutes');
+const ticketGeneralRoutes=require('./routes/generalRoutes');
+
 
 const configuredOrigins = (process.env.CORS_ORIGINS || '')
     .split(',')
@@ -80,13 +82,21 @@ app.use(BASE_URL, authRoutes);
 
 // Employees
 app.use(`${BASE_URL}employees`, employeeRoutes);
+// Ticket Categories
+app.use(`${BASE_URL}ticket-categories`, ticketGeneralRoutes);
+
+// Ticket Sub-categories
+app.use(`${BASE_URL}ticket-subcategories`, ticketGeneralRoutes);
 
 // Master data
 app.use(BASE_URL, masterRoutes);
 
-// Ticket routes must precede assets so /assets/search reaches ticket search
-// instead of being interpreted as an asset ID.
-app.use(BASE_URL, ticketRoutes);
+//ticket category & sub-category routes
+
+app.use(BASE_URL, ticketGeneralRoutes);
+
+
+
 
 // Assets
 app.use(`${BASE_URL}assets`, assetRoutes);

@@ -39,7 +39,13 @@ export const API_URLS = {
     vendors: `${API_BASE_URL}/vendors`,
     vendorById: (id) => `${API_BASE_URL}/vendors/${id}`,                    // ✅ ADD
     vendorReactivate: (id) => `${API_BASE_URL}/vendors/${id}/reactivate`,  // ✅ ADD
+//asset by id
+    getAssetById: (id) => `${API_BASE_URL}/getAssetById/${id}`,  // ✅ ADD
+//asset by employee code
+    getAssetByEmployeeId: (employeeCode) => `${API_BASE_URL}/assets/employee/${employeeCode}`,  // ✅ ADD
 
+    getTicketCategories: `${API_BASE_URL}/ticket-categories`,  // ✅ ADD
+    getTicketSubCategories: `${API_BASE_URL}/ticket-subcategories`,  // ✅ ADD
 };
 
 export default API_URLS;

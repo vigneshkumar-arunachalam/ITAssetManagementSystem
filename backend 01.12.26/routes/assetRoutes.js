@@ -21,6 +21,9 @@ router.get('/all', assetController.getAllAssetsUnpaginated);
 // ✅ Get next asset number (MUST be before /:id)
 router.get('/next-number', assetController.getNextAssetNumber);
 
+// Get assets assigned to an employee
+router.get('/employee/:employeecode', assetController.getAssetsByEmployeeCode);
+
 // Get asset by ID
 router.get('/:id', assetController.getAssetById);
 

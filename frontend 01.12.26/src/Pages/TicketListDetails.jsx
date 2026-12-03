@@ -5,6 +5,9 @@ const INITIAL_TICKETS = [
   {
     id: 1,
     ticketNumber: 'TKT-00141',
+    
+    raisedDate: '2026-12-01',
+    raisedTime: '10:30 AM',
     issueCategory: 'Hardware',
     assetCode: 'CACPL-LAP-045',
     issueSubType: 'RAM Problem',
@@ -22,8 +25,9 @@ const INITIAL_TICKETS = [
     id: 2,
     ticketNumber: 'TKT-00142',
     issueCategory: 'Software',
+     
     softwareType: 'SAP',
-    issueSubType: 'Account Statement missing in report',
+    issueSubType: 'Account Statement',
     empPriority: 'Medium',
     itPriority: 'Medium',
     empExpectedClosingDate: '2026-12-04',
@@ -38,7 +42,8 @@ const INITIAL_TICKETS = [
     id: 3,
     ticketNumber: 'TKT-00143',
     issueCategory: 'General',
-    generalRequirement: 'Need new laptop printer purchase',
+
+    generalRequirement: 'Printer purchase',
     itPriority: 'Low',
     empExpectedClosingDate: '2026-12-06',
     itExpectedClosingDate: '2026-12-06',
@@ -194,6 +199,7 @@ export default function TicketListDetails() {
             <tr className="border-b bg-gray-50 text-xs font-semibold uppercase text-gray-600">
               <th className="px-4 py-3">S.No</th>
               <th className="px-4 py-3">Ticket ID</th>
+
               <th className="px-4 py-3">Category</th>
               <th className="px-4 py-3">Asset / Software</th>
               <th className="px-4 py-3">Issue</th>
@@ -227,6 +233,7 @@ export default function TicketListDetails() {
                   <tr key={ticket.id} className="hover:bg-gray-50">
                     <td className="px-4 py-3 font-medium">{ticket.id}</td>
                     <td className="px-4 py-3 font-medium">{ticket.ticketNumber}</td>
+
                     <td className="px-4 py-3">{ticket.issueCategory}</td>
                     <td className="px-4 py-3">{assetOrSoftware}</td>
                     <td className="px-4 py-3" title={issue}>{issue || '—'}</td>

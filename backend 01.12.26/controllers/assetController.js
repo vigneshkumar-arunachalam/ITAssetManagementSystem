@@ -178,6 +178,49 @@ exports.getAssetById = async (req, res) => {
         });
     }
 };
+// ============================================
+// GET ASSET BY Employee Code
+// ============================================
+exports.getAssetsByEmployeeCode=async(req,res)=>{
+
+    try{
+        const { employeecode } = req.params;
+        const assets=await AssetMaster.findAll({
+            where: { employeecode },
+            include: [
+                { model: LocationMaster, as: 'location' },
+                { model: DepartmentMaster, as: 'department' },
+                { model: AssetstatusMaster, as: 'assetStatus' },
+                { model: AssetconditionMaster, as: 'assetCondition' },
+                { model: WarrantystatusMaster, as: 'warrantyStatus' },
+                { model: EmployeeMaster, as: 'assignedEmployee',
+                    include: [
+                        { model: DesignationMaster, as: 'designation' }
+                    ]
+                },
+                { model: AssetType, as: 'assetType' },
+                { model: VendorMaster, as: 'vendor' }
+            ],
+           
+        });
+
+        res.json({
+            success: true,
+            count: assets.length,
+            data: assets
+        });
+
+    }catch(error){
+        console.error('Error in getAssetsByEmployeeCode:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error fetching assets by employee code',
+            error: error.message
+        });
+    }
+}
+
+
 
 // ============================================
 // GET ASSET BY ASSET ID
