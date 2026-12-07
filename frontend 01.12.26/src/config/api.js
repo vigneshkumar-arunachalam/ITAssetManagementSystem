@@ -45,7 +45,8 @@ export const API_URLS = {
     getAssetByEmployeeId: (employeeCode) => `${API_BASE_URL}/assets/employee/${employeeCode}`,  // ✅ ADD
 
     getTicketCategories: `${API_BASE_URL}/ticket-categories`,  // ✅ ADD
-    getTicketSubCategories: `${API_BASE_URL}/ticket-subcategories`,  // ✅ ADD
+    getTicketSubCategories: `${API_BASE_URL}/ticket-subcategories`,  // ✅ ADD 
+      getTicketIssueTypes: `${API_BASE_URL}/ticket-issue-types`,  // ✅ ADD 
 };
 
 export default API_URLS;

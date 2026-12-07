@@ -3,12 +3,9 @@ import { useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 import API_URLS from '../config/api';
 
-const AssetType = [{ id: '1', name: 'Laptop' }, { id: '2', name: 'Desktop' }, { id: '3', name: 'Printer' }, { id: '4', name: 'Barcode Scanner' }, { id: '5', name: 'HHT Device' }, { id: '6', name: 'Projector' }, { id: '7', name: 'Kodak Scanner' }, { id: '8', name: 'Server' }, { id: '9', name: 'CCTV' }, { id: '10', name: 'Biometric' }, { id: '11', name: 'Video Conference' }, { id: '12', name: 'UPS' }, { id: '13', name: 'Firewall' }, { id: '14', name: 'Thermal Printer' }];
-const SoftwareType = [{ id: '1', name: 'WEBEX' }, { id: '2', name: 'Softlink' }, { id: '3', name: 'SAP' }, { id: '4', name: 'CRM' }, { id: '5', name: 'KT GPS' }, { id: '6', name: 'FT Sim Tracking' }, { id: '7', name: 'WMS' }, { id: '8', name: 'Other' }];
 const issueForList = [{ id: '1', name: 'Self' }, { id: '2', name: 'Other' }];
 const userpriority = [{ id: '1', name: 'High' }, { id: '2', name: 'Medium' }, { id: '3', name: 'Low' }];
-const INITIAL_HARDWAREISSUE = [{ id: '1', name: 'RAM Issue' }, { id: '2', name: 'SSD Issue' }, { id: '3', name: 'Motherboard Issue' }, { id: '4', name: 'Power Supply Issue' }, { id: '5', name: 'Display Issue' }, { id: '6', name: 'Keyboard Issue' }, { id: '7', name: 'Mouse Issue' }, { id: '8', name: 'Battery Issue' }, { id: '9', name: 'Other' }];
-const INITIAL_SOFTWAREISSUE = [{ id: '1', name: 'SAP Issue' }, { id: '2', name: 'CRM Issue' }, { id: '3', name: 'WEBEX Issue' }, { id: '4', name: 'Softlink Issue' }, { id: '5', name: 'Other' }];
+
 
 //date function
 const getFormattedDate = (daysToAdd = 0) => {
@@ -20,21 +17,25 @@ const getFormattedDate = (daysToAdd = 0) => {
   return `${year}-${month}-${day}`;
 }
 
+const isLaptopOrDesktop = (subCategory) =>
+  ['laptop', 'desktop'].includes(
+    String(subCategory?.subCategoryName || '').trim().toLowerCase()
+  );
 
-export default function CreateTicket({ onCancel, onSuccess }) {
+export default function CreateTicket() {
   const { id } = useParams();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
 
   const [formData, setFormData] = useState({
-    ticketTypeID: '', subCategoryId: '',
+    ticketTypeID: '', ticketSubCategoryId: '',
     otherCategoryName: '', issueSubject: '', locationId: '',
     issueFor: '', issueForDescription: '', assetID: '',
     hardwareTypeID: '', softwareTypeID: '', assetTypeDescription: '',
-    hardwareIssueTypeid: '', softwareIssueTypeid: '', issueTypeDescription: '',
+    issueTypeId: '', issueTypeDescription: '',
     generalDescription: '', userPriorityId: '',
     expectedClosingDate: getFormattedDate(1),
-    ITPriorityId: '',
+    ITPriorityId: '', otherAssetTypeDescription: '', generalDetail: '',
     ITClosingDate: getFormattedDate(3),
 
   });
@@ -45,10 +46,19 @@ export default function CreateTicket({ onCancel, onSuccess }) {
   const [employees, setEmployees] = useState([]);
   const [assetTypes, setAssetTypes] = useState([]);
   const [ticketCategories, setTicketCategories] = useState([]);
+  const [subCategoryList, setSubCategoryList] = useState([]);
+  const [issueTypeList, setIssueTypeList] = useState([]);
   const [assetIDListByEmployeeCode, setAssetIDListByEmployeeCode] = useState([]);
   const [fetchingEmployee, setFetchingEmployee] = useState(false);
   const [masterLoading, setMasterLoading] = useState(false);
-  const [subCategoryList, setSubCategoryList] = useState([]);
+  const [selectedIssueObj, setSelectedIssueObj] = useState(null);
+  const [otherSelectedIssueBool, setOtherSelectedIssueBool] = useState(false);
+  const [hardwareCategoryBool, setHardwareCategory] = useState(false);
+  const [softwareCategoryBool, setSoftwareCategory] = useState(false);
+  const [generalCategoryBool, setGeneralCategory] = useState(false);
+  const [issueForFlag, setIssueForFlag] = useState(false);
+  const [lapDeskFlag, setLapDeskFlag] = useState(false);
+
   const isEditing = !!id;
 
 
@@ -70,11 +80,11 @@ export default function CreateTicket({ onCancel, onSuccess }) {
         setLocations(locationsRes.data.data || []);
         console.log('Locations:', locationsRes.data.data || []);
         setEmployees(employeesRes.data.data || []);
-        console.log('Employees:', employeesRes.data.data || []);
+        console.log('Employees:', employees);
         setAssetTypes(assetTypesRes.data.data || []);
         console.log('Asset Types:', assetTypesRes.data.data || []);
-        setAssetIDListByEmployeeCode(getAssetByEmployeeCodeRes.data.data || []);
-        console.log('getAssetByEmployeeCodeRes:', getAssetByEmployeeCodeRes.data.data || []);
+        setAssetIDListByEmployeeCode(getAssetByEmployeeCodeRes.data.data[0].assetID || []);
+        console.log('getAssetByEmployeeCodeRes:', getAssetByEmployeeCodeRes.data.data[0].assetID || []);
         setTicketCategories(ticketCategoriesRes.data.data || []);
         console.log('Ticket Categories:', ticketCategoriesRes.data.data || []);
 
@@ -113,6 +123,8 @@ export default function CreateTicket({ onCancel, onSuccess }) {
         );
 
         setSubCategoryList(response.data?.data || []);
+
+
       } catch (error) {
         console.error('Failed to fetch sub-categories:', error);
         setSubCategoryList([]);
@@ -123,6 +135,32 @@ export default function CreateTicket({ onCancel, onSuccess }) {
   }, [formData.ticketTypeID]);
 
   console.log('Sub Category List:', subCategoryList);
+
+  useEffect(() => {
+    if (!formData.ticketTypeID || !formData.ticketSubCategoryId) {
+      setIssueTypeList([]);
+      return;
+    }
+    const fetchIssueTypes = async () => {
+      try {
+        const res = await axios.get(API_URLS.getTicketIssueTypes, {
+          params: {
+            ticketCategoryId: formData.ticketTypeID,
+            ticketSubCategoryId: formData.ticketSubCategoryId,
+          },
+
+        });
+        setIssueTypeList(res.data?.data || []);
+
+      } catch (error) {
+        console.log("error fetching issue types", error);
+        setIssueTypeList([]);
+      }
+    };
+    fetchIssueTypes();
+
+
+  }, [formData.ticketTypeID, formData.ticketSubCategoryId])
 
 
   //   const selectedAssetObj = setAssetIDListByEmployeeCode.find(
@@ -143,6 +181,7 @@ export default function CreateTicket({ onCancel, onSuccess }) {
 
     try {
       setFetchingEmployee(true);
+      console.log("fetchingEmployee", fetchingEmployee)
       const response = await axios.get(`${API_URLS.employees}/code/${employeeCode}`);
 
       if (response.data.success) {
@@ -191,6 +230,142 @@ export default function CreateTicket({ onCancel, onSuccess }) {
     }
   };
 
+  //1st dropdown=category dropdown
+  const handleCategoryChange = (e) => {
+    const categoryId = e.target.value;
+    setIssueForFlag(false);
+    setLapDeskFlag(false);
+    if (categoryId === '1') {
+      setHardwareCategory(true);
+      setSoftwareCategory(false);
+      setGeneralCategory(false);
+    } else if (categoryId === '2') {
+      setHardwareCategory(false);
+      setSoftwareCategory(true);
+      setGeneralCategory(false);
+
+    } else {
+      setHardwareCategory(false);
+      setSoftwareCategory(false);
+      setGeneralCategory(true)
+
+    }
+    setFormData((prev) => ({
+      ...prev,
+      ticketTypeID: e.target.value,
+      ticketSubCategoryId: '',
+      issueFor: '',
+      issueForDescription: '',
+      assetTypeDescription: '',
+      issueTypeId: '',
+      userPriorityId: ''
+
+    }));
+  }
+
+  //2nd dropdown:sub-category
+  const handleSubCategoryChange = (e) => {
+    const lapDesktopValue = e.target.value;
+
+    if (lapDesktopValue == 1 || lapDesktopValue == 2) {
+      setLapDeskFlag(true);
+    } else {
+      setLapDeskFlag(false);
+    }
+    console.log("setLapDeskFlag", lapDeskFlag)
+    setFormData((prev) => ({
+      ...prev,
+      ticketSubCategoryId: e.target.value,
+      assetTypeDescription: '',
+      issueTypeId: '',
+      issueTypeDescription: '',
+      userPriorityId: '',
+      otherCategoryName: '',
+
+    }))
+  }
+  //3rd Dropdown: issue type+ auto -fill priority
+
+  // handle issue type change event
+  const handleIssueTypeChange = (e) => {
+    const issueId = e.target.value;
+    //1.find the full object from issueTypeList
+
+    const fullObject = issueTypeList.find((item) => String(item.id) === String(issueId)) || null;
+
+    // store full object
+    setSelectedIssueObj(fullObject.issueTypeName);
+    console.log("selected selectedIssueObj", selectedIssueObj);
+    console.log("selected issue full object", fullObject.issueTypeName);
+
+// Calculate ITClosingDate by adding ITClosingDay to today's date
+  const daysToAdd = fullObject?.ITClosingDay ?? 2;
+  const calculatedClosingDate = fullObject ? getFormattedDate(daysToAdd) : '';
+
+  // match priority
+   const matchedPriorityObj=userpriority.find(
+    (p)=>p.name.toLowerCase()===fullObject?.priority?.toLowerCase()
+   );
+   console.log("matched priority",matchedPriorityObj);
+
+   const autoPriorityId=matchedPriorityObj?matchedPriorityObj.id:'';
+   console.log("autoPriorityId",autoPriorityId);
+
+    if (fullObject?.issueTypeName === 'Other') {
+      setOtherSelectedIssueBool(true);
+      console.log("otherSelectedIssueBool-inside if", otherSelectedIssueBool);
+
+    } else {
+      setOtherSelectedIssueBool(false);
+      console.log("otherSelectedIssueBool-outside if", otherSelectedIssueBool)
+    }
+
+    // update form data as usual
+    setFormData((prev) => ({
+      ...prev,
+      issueTypeId: issueId,
+      issueTypeDescription: '',
+      userPriorityId: fullObject?.userPriorityId || '',
+      ITPriorityId:autoPriorityId,
+      ITClosingDate: calculatedClosingDate,
+    }))
+
+  }
+
+  //4t dropdown choose for others dropdown
+  const handleIssueForChange = (e) => {
+    const issueFor = e.target.value;
+    if (issueFor === '2') {
+      setIssueForFlag(true);
+    } else {
+      setIssueForFlag(false);
+    }
+
+    const selectedSubCategory = subCategoryList.find(
+      (sub) => String(sub.id) === String(formData.ticketSubCategoryId)
+    );
+    const clearSubCategory =
+      issueFor === '1' &&
+      formData.ticketSubCategoryId &&
+      !isLaptopOrDesktop(selectedSubCategory);
+
+    if (clearSubCategory) {
+      setLapDeskFlag(false);
+    }
+
+    setFormData((prev) => ({
+      ...prev,
+      issueFor,
+      ...(clearSubCategory && {
+        ticketSubCategoryId: '',
+        issueTypeId: '',
+        issueTypeDescription: '',
+        userPriorityId: '',
+        otherCategoryName: '',
+      }),
+    }));
+  }
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -225,7 +400,10 @@ export default function CreateTicket({ onCancel, onSuccess }) {
 
   // Get the currently selected sub-category ID
 
-  const selectedSubCategory = subCategoryList.find((sub) => String(sub.id) === String(formData.subCategoryId));
+  const selectedSubCategory = subCategoryList.find((sub) => String(sub.id) === String(formData.ticketSubCategoryId));
+  const visibleSubCategoryList = formData.ticketTypeID === '1' && formData.issueFor === '1'
+    ? subCategoryList.filter(isLaptopOrDesktop)
+    : subCategoryList;
   console.log('Selected Sub Category:', selectedSubCategory);
   // check if 'Hardware-others' or 'Software-others' is selected
 
@@ -254,7 +432,7 @@ export default function CreateTicket({ onCancel, onSuccess }) {
               <select
                 name="ticketTypeID"
                 value={formData.ticketTypeID}
-                onChange={handleChange}
+                onChange={handleCategoryChange}
                 style={styles.select}
                 required
               >
@@ -268,24 +446,45 @@ export default function CreateTicket({ onCancel, onSuccess }) {
             </div>
 
 
-            {subCategoryList.length > 0 && (
+            {
+              generalCategoryBool === false && hardwareCategoryBool===true &&(
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>Issue For</label>
+                  <select
+                    name="issueFor"
+                    value={formData.issueFor}
+                    onChange={handleIssueForChange}
+                    style={styles.select}
+                    required
+                  >
+                    <option value="">Select Issue For</option>
+                    {issueForList.map(type => (
+                      <option key={type.id} value={type.id}>
+                        {type.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )
+            }
+
+
+
+
+
+
+
+            {visibleSubCategoryList.length > 0 && generalCategoryBool === false && (
               <div style={styles.formGroup}>
                 <label style={styles.label}>
                   Ticket Sub Category <span style={styles.mandat}>*</span>
                 </label>
                 <select style={styles.select}
-                  value={formData.subCategoryId || ''}
-                  onChange={(e) => {
-                    const selectedId = e.target.value;
-                    setFormData((prev) => ({
-                      ...prev,
-                      subCategoryId: selectedId,
-                      otherCategoryName: '' // Reset otherCategoryName when a sub-category is selected
-                    }));
-                  }}
+                  value={formData.ticketSubCategoryId || ''}
+                  onChange={handleSubCategoryChange}
                 >
                   <option value="">Select Type</option>
-                  {subCategoryList.map((sub) => (
+                  {visibleSubCategoryList.map((sub) => (
                     <option key={sub.id} value={sub.id}>
                       {sub.subCategoryName}
                     </option>
@@ -294,8 +493,24 @@ export default function CreateTicket({ onCancel, onSuccess }) {
               </div>
             )}
 
+            {
+              hardwareCategoryBool === true && generalCategoryBool === false && lapDeskFlag === true && (
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>ASSETID</label>
+                  <input
+                    type="text"
+                    name="assetID"
+                    value={assetIDListByEmployeeCode}
 
-            {isOtherSelected && (
+                    style={styles.inputDisabled}
+
+                  />
+
+                </div>
+              )
+            }
+
+            {isOtherSelected && generalCategoryBool === false && (
               <div style={styles.formGroup}>
                 <label style={styles.label}>Other Category Name <span style={styles.mandat}>*</span></label>
                 <input
@@ -309,266 +524,41 @@ export default function CreateTicket({ onCancel, onSuccess }) {
               </div>
             )}
 
+            {issueTypeList.length > 0 && generalCategoryBool === false && (
+              <div style={styles.formGroup}>
+                <label style={styles.label}>
+                  Issue Type<span style={styles.mandat}>*</span>
+                </label>
+                <select style={styles.select}
+                  value={formData.issueTypeId || ''}
+                  onChange={handleIssueTypeChange}
+                >
+                  <option value="">Select Type</option>
+                  {issueTypeList.map((sub) => (
+                    <option key={sub.id} value={sub.id}>
+                      {sub.issueTypeName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
+            {
+              otherSelectedIssueBool === true && generalCategoryBool === false && (
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>Other Issue Description </label>
+                  <input
+                    type="text"
+                    name="otherAssetTypeDescription"
+                    value={formData.otherAssetTypeDescription}
+                    onChange={handleChange}
+                    style={styles.input}
+                    placeholder="Enter Asset Type Description"
+                  />
+                </div>
 
-
-
-            <div style={styles.formGroup}>
-              <label style={styles.label}>Asset Type Description </label>
-              <input
-                type="text"
-                name="assetTypeDescription"
-                value={formData.assetTypeDescription}
-                onChange={handleChange}
-                style={styles.input}
-                placeholder="Enter Asset Type Description"
-              />
-            </div>
-
-
-
-
-            <div style={styles.formGroup}>
-              <label style={styles.label}>Issue Subject</label>
-              <input
-                type="text"
-                name="issueSubject"
-                value={formData.issueSubject}
-                onChange={handleChange}
-                style={styles.input}
-                placeholder="Enter Issue Subject"
-              />
-            </div>
-            <div style={styles.formGroup}>
-              <label style={styles.label}>Location<span style={styles.mandat}>*</span></label>
-              <select
-                name="locationId"
-                value={formData.locationId}
-                onChange={handleChange}
-                style={styles.select}
-                required
-              >
-                <option value="">Select Location</option>
-                {locations.map(type => (
-                  <option key={type.id} value={type.id}>
-                    {type.locationName}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div style={styles.formGroup}>
-              <label style={styles.label}>Issue For<span style={styles.mandat}>*</span></label>
-              <select
-                name="issueFor"
-                value={formData.issueFor}
-                onChange={handleChange}
-                style={styles.select}
-                required
-              >
-                <option value="">Select Issue For</option>
-                {issueForList.map(type => (
-                  <option key={type.id} value={type.id}>
-                    {type.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div style={styles.formGroup}>
-              <label style={styles.label}>Issue For Description </label>
-              <input
-                type="text"
-                name="issueForDescription"
-                value={formData.issueForDescription}
-                onChange={handleChange}
-                style={styles.input}
-                placeholder="Enter Issue For Description"
-              />
-            </div>
-
-
-            <div style={styles.formGroup}>
-              <label style={styles.label}>ASSETID<span style={styles.mandat}>*</span></label>
-              <select
-                name="assetID"
-                value={formData.assetID}
-                onChange={handleChange}
-                style={styles.select}
-                required
-              >
-                <option value="">Select ASSETID</option>
-                {assetIDListByEmployeeCode.map(asset => (
-
-                  <option key={asset.id} value={asset.id}>
-                    {asset.assetID} - {asset.brand} {asset.model} ({asset.assetType?.assetTypeName})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-
-            <div style={styles.formGroup}>
-              <label style={styles.label}>Hardware Type <span style={styles.mandat}>*</span></label>
-              <select
-                name="hardwareTypeID"
-                value={formData.hardwareTypeID}
-                onChange={handleChange}
-                style={styles.select}
-                required
-              >
-                <option value="">Select Hardware Type</option>
-                {AssetType.map(type => (
-                  <option key={type.id} value={type.id}>
-                    {type.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div style={styles.formGroup}>
-              <label style={styles.label}>Software Type <span style={styles.mandat}>*</span></label>
-              <select
-                name="softwareTypeID"
-                value={formData.softwareTypeID}
-                onChange={handleChange}
-                style={styles.select}
-                required
-              >
-                <option value="">Select Software Type</option>
-                {SoftwareType.map(type => (
-                  <option key={type.id} value={type.id}>
-                    {type.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-
-
-
-
-            <div style={styles.formGroup}>
-              <label style={styles.label}>HardwareIssue Type<span style={styles.mandat}>*</span></label>
-              <select
-                name="hardwareIssueTypeid"
-                value={formData.hardwareIssueTypeid}
-                onChange={handleChange}
-                style={styles.select}
-                required
-              >
-                <option value="">Select Hardware Issue Type</option>
-                {INITIAL_HARDWAREISSUE.map(type => (
-                  <option key={type.id} value={type.id}>
-                    {type.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div style={styles.formGroup}>
-              <label style={styles.label}>SoftwareIssue Type<span style={styles.mandat}>*</span></label>
-              <select
-                name="softwareIssueType"
-                value={formData.softwareIssueTypeid}
-                onChange={handleChange}
-                style={styles.select}
-                required
-              >
-                <option value="">Select Software Issue Type</option>
-                {INITIAL_SOFTWAREISSUE.map(type => (
-                  <option key={type.id} value={type.id}>
-                    {type.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-
-            <div style={styles.formGroup}>
-              <label style={styles.label}>Issue Type Description </label>
-              <input
-                type="text"
-                name="issueTypeDescription"
-                value={formData.issueTypeDescription}
-                onChange={handleChange}
-                style={styles.input}
-                placeholder="Enter Issue Type Description"
-              />
-            </div>
-
-            <div style={styles.formGroup}>
-              <label style={styles.label}>General Description </label>
-              <input
-                type="text"
-                name="generalDescription"
-                value={formData.generalDescription}
-                onChange={handleChange}
-                style={styles.input}
-                placeholder="Enter General Description"
-              />
-            </div>
-
-
-            <div style={styles.formGroup}>
-              <label style={styles.label}>User Priority<span style={styles.mandat}>*</span></label>
-              <select
-                name="userPriorityId"
-                value={formData.userPriorityId}
-                onChange={handleChange}
-                style={styles.select}
-                required
-              >
-                <option value="">Select User Priority</option>
-                {userpriority.map(type => (
-                  <option key={type.id} value={type.id}>
-                    {type.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div style={styles.formGroup}>
-              <label style={styles.label}>Expected Closing Date </label>
-              <input
-                type="date"
-                name="expectedClosingDate"
-                value={formData.expectedClosingDate}
-                onChange={handleChange}
-                style={styles.input}
-
-              />
-            </div>
-
-            <div style={styles.formGroup}>
-              <label style={styles.label}>IT Priority<span style={styles.mandat}>*</span></label>
-              <select
-                name="ITPriorityId"
-                value={formData.ITPriorityId}
-                onChange={handleChange}
-                style={styles.select}
-                required
-              >
-                <option value="">Select IT Priority</option>
-                {userpriority.map(type => (
-                  <option key={type.id} value={type.id}>
-                    {type.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div style={styles.formGroup}>
-              <label style={styles.label}>IT Closing Date </label>
-              <input
-                type="date"
-                name="ITClosingDate"
-                value={formData.ITClosingDate}
-                onChange={handleChange}
-                style={styles.input}
-
-              />
-            </div>
+              )
+            }
 
 
 
@@ -577,25 +567,167 @@ export default function CreateTicket({ onCancel, onSuccess }) {
 
 
 
+            
 
 
+            {
+              generalCategoryBool === false && (
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>Location<span style={styles.mandat}>*</span></label>
+                  <select
+                    name="locationId"
+                    value={formData.locationId}
+                    onChange={handleChange}
+                    style={styles.select}
+                    required
+                  >
+                    <option value="">Select Location</option>
+                    {locations.map(type => (
+                      <option key={type.id} value={type.id}>
+                        {type.locationName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )
+            }
 
 
+            {
+              generalCategoryBool === false && (
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>User Priority</label>
+                  <select
+                    name="userPriorityId"
+                    value={formData.userPriorityId}
+                    onChange={handleChange}
+                    style={styles.select}
+                    required
+                  >
+                    <option value="">Select User Priority</option>
+                    {userpriority.map(type => (
+                      <option key={type.id} value={type.id}>
+                        {type.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )
+            }
 
 
+            {
+              generalCategoryBool === false && (
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>User Expected Closing Date </label>
+                  <input
+                    type="date"
+                    name="expectedClosingDate"
+                    value={formData.expectedClosingDate}
+                    onChange={handleChange}
+                    style={styles.input}
+
+                  />
+                </div>
+              )
+            }
+
+            {
+              generalCategoryBool === false && (
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>IT Priority</label>
+                  <select
+                    name="ITPriorityId"
+                    value={formData.ITPriorityId}
+                    onChange={handleChange} disabled
+                    style={{...styles.select,backgroundColor:'#f3f4f6',cursor:'not-allowed'}}
+                    required
+                  >
+                    <option value="">Select IT Priority</option>
+                    {userpriority.map(type => (
+                      <option key={type.id} value={type.id}>
+                        {type.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )
+            }
+
+            {
+              generalCategoryBool === false && (
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>IT Closing Date </label>
+                  <input
+                    type="date"
+                    name="ITClosingDate"
+                    value={formData.ITClosingDate}
+                    onChange={handleChange} disabled
+                    style={{...styles.input,backgroundColor:'#f3f4f6',cursor:'not-allowed'}}
+
+                  />
+                </div>
+
+              )
+            }
+            {
+              generalCategoryBool === false && (
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>Issue Subject<span style={styles.mandat}>*</span></label>
+                  {/* <input
+                    type="text"
+                    name="issueSubject"
+                    value={formData.issueSubject}
+                    onChange={handleChange}
+                    style={styles.input}
+                    placeholder="Enter Issue Subject"
+                  /> */}
+
+                   <textarea
+                    name="issueSubject"
+                    value={formData.issueSubject}
+                    onChange={handleChange}
+                    style={styles.textarea}
+                    rows="3"
+                    placeholder="Enter Issue Subject"
+                  />
+                </div>
+              )
+            }
+
+            {
+              generalCategoryBool === true && (
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>General Detail </label>
 
 
+                  <textarea
+                    name="generalDetail"
+                    value={formData.generalDetail}
+                    onChange={handleChange}
+                    style={styles.textarea}
+                    rows="3"
+                    placeholder="Any detail..."
+                  />
+                </div>
+
+              )
+            }
 
 
+            {
+              generalCategoryBool === true && (
+                <div style={styles.formGroup}>
 
+                </div>
 
-
-
-
-
+              )
+            }
 
 
           </div>
+
+
         </div>
 
 

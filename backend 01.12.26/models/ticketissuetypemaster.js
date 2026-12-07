@@ -19,10 +19,26 @@ module.exports = (sequelize, DataTypes) => {
       allowNull: false,
       
     },
+     ticketSubCategoryId: {
+      type: DataTypes.INTEGER,
+      allowNull: true,
+    },
     issueTypeName: {
       type: DataTypes.STRING(150),
       allowNull: false,
     },
+    priority:{
+      type: DataTypes.STRING(30),
+      allowNull: false,
+       defaultValue: 'Medium',
+    },
+
+    ITClosingDay: {
+  type: DataTypes.INTEGER,
+  allowNull: false,
+  defaultValue: 2,
+},
+    
     isActive: {
       type: DataTypes.BOOLEAN,
       allowNull: false,

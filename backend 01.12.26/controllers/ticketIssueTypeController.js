@@ -1,3 +1,4 @@
+const {Op} = require('sequelize');
 const { TicketIssueTypeMaster } = require('../models');
 // GET /ASSETAPI/api/ticket-issue-types?ticketCategoryId=1
 exports.getIssueTypesBySubCategory = async (req, res) => {
@@ -18,5 +19,48 @@ exports.getIssueTypesBySubCategory = async (req, res) => {
     catch (error) {
         console.error('Error fetching issue types by sub-category:', error);
         res.status(500).json({ success: false, message: 'Internal Server Error', error: error.message });
+    }
+}
+
+// GET /ASSETAPI/api/ticket-issue-types?ticketCategoryId=1&ticketSubCategoryId=1
+
+exports.getIssueTypes=async(req,res)=>{
+    try{
+
+        const {ticketCategoryId,ticketSubCategoryId}=req.query;
+        const whereClause={isActive:true};
+        if(ticketCategoryId){
+            whereClause.ticketCategoryId=ticketCategoryId;
+
+        }
+
+        if(ticketSubCategoryId){
+            whereClause[Op.or]=[
+                {ticketSubCategoryId:ticketSubCategoryId},
+                {ticketSubCategoryId:null},
+            ]
+        }
+
+        const issueTypes=await TicketIssueTypeMaster.findAll(
+            {
+                where:whereClause,
+                attributes:['id','ticketCategoryId','ticketSubCategoryId','issueTypeName','priority','ITClosingDay',],
+                order:[['id','ASC']]
+            }
+        );
+        return res.status(200).json({
+            success:true,
+            message:'Issue types fetched successfully',
+            data:issueTypes,
+
+        })
+
+    }catch(error){
+        return res.status(500).json({
+            success:false,
+            message:'Error fetching issue types',
+            error:error.message,
+        })
+
     }
 }

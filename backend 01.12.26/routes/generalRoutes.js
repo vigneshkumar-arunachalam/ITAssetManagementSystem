@@ -9,7 +9,10 @@ router.get('/ticket-categories', ticketCategoryController.getAllCategories);
 // GET /ASSETAPI/api/ticket-subcategories
 router.get('/ticket-subcategories', ticketSubCategoryController.getSubCategoriesByCategory);
 
+// GET /ASSETAPI/api/ticket-issue-types===previously worked fine
+// router.get('/ticket-issue-types', ticketIssueTypeController.getIssueTypesBySubCategory);
+
 // GET /ASSETAPI/api/ticket-issue-types
-router.get('/ticket-issue-types', ticketIssueTypeController.getIssueTypesBySubCategory);
+router.get('/ticket-issue-types', ticketIssueTypeController.getIssueTypes);
 
 module.exports=router;

@@ -8,20 +8,24 @@ const menuSections = [
     title: 'Asset Details',
     icon: '▤',
     path: '/assetdetails',        // ✅ direct link (no children)
+    roles:[1,2,3]
   },
     {
     title: 'IT Helpdesk',
     icon: '🎧', // You can also use '🛠️' or '💬'
     path: '/ithelpdesk',        // ✅ direct link (no children)
+     roles:[1,2,3]
   },
    {
     title: 'Dashboard',
     icon: '⊞',
     path: '/dashboard',        // ✅ direct link (no children)
+    roles:[1,2,3]
   },
   {
     title: 'Asset Transaction',
     icon: '⇄',
+     roles:[1,2,3],
     children: [
       { label: 'Asset Transfer', path: '/asset-transfers', icon: '⇄' },
       { label: 'Write Off',      path: '/write-off',       icon: '⊗' },
@@ -35,6 +39,7 @@ const menuSections = [
   {
     title: 'Masters',
     icon: '❖',
+     roles:[1,2,3],
     children: [
       { label: 'Employee Master', path: '/employeedetails', icon: '◉' },
       { label: 'Spare Master',    path: '/spare-master',    icon: '❖' },
@@ -44,6 +49,7 @@ const menuSections = [
   {
     title: 'Reports',
     icon: '◫', 
+     roles:[1,2,3],
     children: [
       { label: 'Reports',   path: '/reports',   icon: '◫' },
       { label: 'Asset Log', path: '/asset-log', icon: '≡' },
@@ -51,6 +57,9 @@ const menuSections = [
     ],
   },
 ];
+// role [1]- david,srinivas,veeramani,vignesh=all
+// role[2]- nixon- just ticket 
+
 
 export default function Sidebar({ collapsed, mobileOpen, onClose, onExpand }) {
   const navigate = useNavigate();
