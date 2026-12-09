@@ -14,7 +14,7 @@ exports.getSubCategoriesByCategory=async(req,res)=>{
 
         const subCategories = await TicketSubCategoryMaster.findAll({
             where: whereClause,
-            attributes: ['id', 'ticketCategoryId', 'subCategoryName'],
+            attributes: ['id', 'ticketCategoryId', 'subCategoryName', 'ITResourceIds'],
             order: [['id', 'ASC']],
         });
 

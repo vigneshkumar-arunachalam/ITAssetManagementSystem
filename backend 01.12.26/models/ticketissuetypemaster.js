@@ -17,9 +17,9 @@ module.exports = (sequelize, DataTypes) => {
     ticketCategoryId: {
       type: DataTypes.INTEGER,
       allowNull: false,
-      
+
     },
-     ticketSubCategoryId: {
+    ticketSubCategoryId: {
       type: DataTypes.INTEGER,
       allowNull: true,
     },
@@ -27,18 +27,21 @@ module.exports = (sequelize, DataTypes) => {
       type: DataTypes.STRING(150),
       allowNull: false,
     },
-    priority:{
+    priority: {
       type: DataTypes.STRING(30),
       allowNull: false,
-       defaultValue: 'Medium',
+      defaultValue: 'Medium',
     },
 
     ITClosingDay: {
-  type: DataTypes.INTEGER,
-  allowNull: false,
-  defaultValue: 2,
-},
-    
+      type: DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 2,
+    },
+    ITResourceId: {
+      type: DataTypes.INTEGER, allowNull: true
+    },
+
     isActive: {
       type: DataTypes.BOOLEAN,
       allowNull: false,

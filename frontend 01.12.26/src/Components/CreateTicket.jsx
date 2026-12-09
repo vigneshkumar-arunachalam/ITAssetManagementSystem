@@ -2,11 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 import API_URLS from '../config/api';
-
-const issueForList = [{ id: '1', name: 'Self' }, { id: '2', name: 'Other' }];
 const userpriority = [{ id: '1', name: 'High' }, { id: '2', name: 'Medium' }, { id: '3', name: 'Low' }];
-
-
 //date function
 const getFormattedDate = (daysToAdd = 0) => {
   const date = new Date();
@@ -17,10 +13,7 @@ const getFormattedDate = (daysToAdd = 0) => {
   return `${year}-${month}-${day}`;
 }
 
-const isLaptopOrDesktop = (subCategory) =>
-  ['laptop', 'desktop'].includes(
-    String(subCategory?.subCategoryName || '').trim().toLowerCase()
-  );
+
 
 export default function CreateTicket() {
   const { id } = useParams();
@@ -28,15 +21,20 @@ export default function CreateTicket() {
   const [loading, setLoading] = useState(false);
 
   const [formData, setFormData] = useState({
-    ticketTypeID: '', ticketSubCategoryId: '',
-    otherCategoryName: '', issueSubject: '', locationId: '',
-    issueFor: '', issueForDescription: '', assetID: '',
-    hardwareTypeID: '', softwareTypeID: '', assetTypeDescription: '',
-    issueTypeId: '', issueTypeDescription: '',
-    generalDescription: '', userPriorityId: '',
+    ticketTypeID: '',
+    ticketSubCategoryId: '',
+    assetID: '',
+    issueTypeId: '',
+    otherIssueDescription: '',
+    locationId: '',
+    remark: '',
+    userPriorityId: '',
     expectedClosingDate: getFormattedDate(1),
-    ITPriorityId: '', otherAssetTypeDescription: '', generalDetail: '',
+    ITPriorityId: '',
     ITClosingDate: getFormattedDate(3),
+    ITResourceId: '',
+    generalRequirement: '',
+
 
   });
   const empCODE = localStorage.getItem('employeeCode');
@@ -48,7 +46,6 @@ export default function CreateTicket() {
   const [ticketCategories, setTicketCategories] = useState([]);
   const [subCategoryList, setSubCategoryList] = useState([]);
   const [issueTypeList, setIssueTypeList] = useState([]);
-  const [assetIDListByEmployeeCode, setAssetIDListByEmployeeCode] = useState([]);
   const [fetchingEmployee, setFetchingEmployee] = useState(false);
   const [masterLoading, setMasterLoading] = useState(false);
   const [selectedIssueObj, setSelectedIssueObj] = useState(null);
@@ -56,11 +53,14 @@ export default function CreateTicket() {
   const [hardwareCategoryBool, setHardwareCategory] = useState(false);
   const [softwareCategoryBool, setSoftwareCategory] = useState(false);
   const [generalCategoryBool, setGeneralCategory] = useState(false);
-  const [issueForFlag, setIssueForFlag] = useState(false);
+  const [categoryBool, setCategory] = useState(false);
   const [lapDeskFlag, setLapDeskFlag] = useState(false);
+  const [SLAFlag, setSLAFlag] = useState(false);
+
+  const [itResourceList, setITResourceList] = useState([]);
 
   const isEditing = !!id;
-
+  const VEERAMANI_ID = '6480';
 
 
   // Fetch master data
@@ -78,15 +78,16 @@ export default function CreateTicket() {
         ]);
 
         setLocations(locationsRes.data.data || []);
-        console.log('Locations:', locationsRes.data.data || []);
+        //  console.log('Locations:', locationsRes.data.data || []);
         setEmployees(employeesRes.data.data || []);
         console.log('Employees:', employees);
         setAssetTypes(assetTypesRes.data.data || []);
-        console.log('Asset Types:', assetTypesRes.data.data || []);
-        setAssetIDListByEmployeeCode(getAssetByEmployeeCodeRes.data.data[0].assetID || []);
-        console.log('getAssetByEmployeeCodeRes:', getAssetByEmployeeCodeRes.data.data[0].assetID || []);
+        //  console.log('Asset Types:', assetTypesRes.data.data || []);
+        const assetID = getAssetByEmployeeCodeRes.data?.data?.[0]?.assetID || '';
+        setFormData((prev) => ({ ...prev, assetID }));
+        //  console.log('getAssetByEmployeeCodeRes:', getAssetByEmployeeCodeRes.data.data[0].assetID || []);
         setTicketCategories(ticketCategoriesRes.data.data || []);
-        console.log('Ticket Categories:', ticketCategoriesRes.data.data || []);
+        //  console.log('Ticket Categories:', ticketCategoriesRes.data.data || []);
 
       } catch (error) {
         console.error('❌ Error fetching master data:', error);
@@ -134,11 +135,11 @@ export default function CreateTicket() {
     fetchSubCategories();
   }, [formData.ticketTypeID]);
 
-  console.log('Sub Category List:', subCategoryList);
+  // console.log('Sub Category List:', subCategoryList);
 
   useEffect(() => {
     if (!formData.ticketTypeID || !formData.ticketSubCategoryId) {
-      setIssueTypeList([]);
+
       return;
     }
     const fetchIssueTypes = async () => {
@@ -162,11 +163,49 @@ export default function CreateTicket() {
 
   }, [formData.ticketTypeID, formData.ticketSubCategoryId])
 
+  // 1. load categories & IT resources on page load
 
-  //   const selectedAssetObj = setAssetIDListByEmployeeCode.find(
-  //   (item) => item.id === Number(assetIDListByEmployeeCode)
-  // );
-  //console.log('Selected Asset Object:', selectedAssetObj);
+  useEffect(() => {
+    axios.get(API_URLS.getTicketSubCategories)
+      .then((res) => setTicketCategories(res.data?.data || []))
+      .catch((err) => console.error(err));
+
+    axios.get(API_URLS.getITResources)
+      .then((res) => setITResourceList(res.data?.data || []))
+      .catch((err) => console.log(err));
+  }, [])
+
+
+  // auto -assign IT Resource by location when category is Hardware('1)
+
+  const defaultHardwareLeadByLocation = {
+    '142': '6363', // Chennai -> Srinivasan Baskaran
+    '147': '6627', // Coimbatore -> David Gunasekar Jesuraj
+  };
+
+  useEffect(() => {
+    if (String(formData.ticketTypeID) === '1' && formData.locationId && itResourceList.length > 0) {
+      const selectedSub = subCategoryList.find(
+        (item) => String(item.id) === String(formData.ticketSubCategoryId)
+      );
+
+      // If Biometric is selected, always keep David (6627)
+      if (selectedSub?.subCategoryName === 'Biometric') {
+        setFormData((prev) => ({ ...prev, ITResourceId: '6627' }));
+        return;
+      }
+
+      // Otherwise auto-select Srinivasan for Chennai (142) or David for Coimbatore (147)
+      const locId = String(formData.locationId);
+      const preferredId = defaultHardwareLeadByLocation[locId] || '6627';
+
+      setFormData((prev) => ({
+        ...prev,
+        ITResourceId: preferredId,
+      }));
+    }
+  }, [formData.ticketTypeID, formData.locationId, formData.ticketSubCategoryId, subCategoryList, itResourceList]);
+
 
   // Fetch employee details (fallback if selectedOption not available)
   const fetchEmployeeDetails = async (employeeCode) => {
@@ -181,7 +220,7 @@ export default function CreateTicket() {
 
     try {
       setFetchingEmployee(true);
-      console.log("fetchingEmployee", fetchingEmployee)
+      //  console.log("fetchingEmployee", fetchingEmployee)
       const response = await axios.get(`${API_URLS.employees}/code/${employeeCode}`);
 
       if (response.data.success) {
@@ -196,49 +235,31 @@ export default function CreateTicket() {
       console.error('❌ Error fetching employee details:', error);
     } finally {
       setFetchingEmployee(false);
+      console.log("fetchingEmployee", fetchingEmployee);
     }
   };
 
-  const handleChange = (e, selectedOption = null) => {
-    const { name, value, type, checked } = e.target;
-    console.log(`handleChange called for field: ${name}, value: ${value}, type: ${type}, checked: ${checked}`);
-    if (name === 'employeecode') {
-      if (selectedOption && selectedOption.locationId !== undefined) {
-        const newLocationId = selectedOption.locationId || '';
-        const newDepartmentId = selectedOption.departmentId || '';
 
-        setFormData(prev => ({
-          ...prev,
-          employeecode: value,
-          locationId: newLocationId,
-          departmentId: newDepartmentId
-        }));
-
-        // The useEffect will auto-regenerate the Asset ID
-      } else {
-        setFormData(prev => ({
-          ...prev,
-          [name]: value
-        }));
-        fetchEmployeeDetails(value);
-      }
-    } else {
-      setFormData(prev => ({
-        ...prev,
-        [name]: type === 'checkbox' ? checked : value
-      }));
-    }
-  };
 
   //1st dropdown=category dropdown
   const handleCategoryChange = (e) => {
     const categoryId = e.target.value;
-    setIssueForFlag(false);
+
+
     setLapDeskFlag(false);
+
+
+    if (categoryId === '1' || categoryId === '2' || categoryId === '3') {
+      setCategory(true);
+    } else {
+      setCategory(false);
+    }
+    let autoITResource = '';
     if (categoryId === '1') {
       setHardwareCategory(true);
       setSoftwareCategory(false);
       setGeneralCategory(false);
+      autoITResource = defaultHardwareLeadByLocation[String(formData.locationId)]
     } else if (categoryId === '2') {
       setHardwareCategory(false);
       setSoftwareCategory(true);
@@ -247,48 +268,82 @@ export default function CreateTicket() {
     } else {
       setHardwareCategory(false);
       setSoftwareCategory(false);
-      setGeneralCategory(true)
+      setGeneralCategory(true);
+      console.log("softwareCategoryBool", softwareCategoryBool)
+      autoITResource = VEERAMANI_ID;
 
     }
     setFormData((prev) => ({
       ...prev,
       ticketTypeID: e.target.value,
       ticketSubCategoryId: '',
-      issueFor: '',
-      issueForDescription: '',
-      assetTypeDescription: '',
+      ITResourceId: autoITResource,
       issueTypeId: '',
-      userPriorityId: ''
+      userPriorityId: '',
+
 
     }));
   }
 
   //2nd dropdown:sub-category
-  const handleSubCategoryChange = (e) => {
-    const lapDesktopValue = e.target.value;
 
-    if (lapDesktopValue == 1 || lapDesktopValue == 2) {
+  const handleSubCategoryChange = (e) => {
+    const subId = e.target.value;
+    setOtherSelectedIssueBool(false);
+
+    if (subId == 1 || subId == 2) {
       setLapDeskFlag(true);
     } else {
       setLapDeskFlag(false);
     }
-    console.log("setLapDeskFlag", lapDeskFlag)
-    setFormData((prev) => ({
-      ...prev,
-      ticketSubCategoryId: e.target.value,
-      assetTypeDescription: '',
-      issueTypeId: '',
-      issueTypeDescription: '',
-      userPriorityId: '',
-      otherCategoryName: '',
 
-    }))
-  }
+    const selectedSub = subCategoryList.find(
+      (item) => String(item.id) === String(subId)
+    );
+    console.log('selectedSub = multiple IT assignee', selectedSub);
+
+    // Use ITResourceIds (plural) to match your database column
+    const assignedIds = selectedSub?.ITResourceIds
+      ? selectedSub.ITResourceIds.split(',').map((id) => id.trim())
+      : [];
+
+    setFormData((prev) => {
+      let updatedITResource = prev.ITResourceId;
+
+      if (String(prev.ticketTypeID) === '2') {
+        // Software: Pick first mapped engineer (e.g., Hari for WEBEX, Parthiban for Softlink)
+        updatedITResource = assignedIds.length > 0 ? assignedIds[0] : '';
+      } else if (String(prev.ticketTypeID) === '1') {
+        // Hardware: If Biometric (only 1 ID '6627'), lock to David; otherwise keep location lead
+        updatedITResource =
+          assignedIds.length === 1
+            ? assignedIds[0]
+            : defaultHardwareLeadByLocation[String(prev.locationId)] || '6627';
+      }
+
+      return {
+        ...prev,
+        ticketSubCategoryId: subId,
+        issueTypeId: '',
+
+        userPriorityId: '',
+        // ITPriorityId: '',
+        // ITClosingDate: '',
+        ITResourceId: updatedITResource,
+      };
+    });
+  };
+
   //3rd Dropdown: issue type+ auto -fill priority
 
   // handle issue type change event
   const handleIssueTypeChange = (e) => {
     const issueId = e.target.value;
+    if (issueId) {
+      setSLAFlag(true);
+    } else {
+      setSLAFlag(false);
+    }
     //1.find the full object from issueTypeList
 
     const fullObject = issueTypeList.find((item) => String(item.id) === String(issueId)) || null;
@@ -298,18 +353,18 @@ export default function CreateTicket() {
     console.log("selected selectedIssueObj", selectedIssueObj);
     console.log("selected issue full object", fullObject.issueTypeName);
 
-// Calculate ITClosingDate by adding ITClosingDay to today's date
-  const daysToAdd = fullObject?.ITClosingDay ?? 2;
-  const calculatedClosingDate = fullObject ? getFormattedDate(daysToAdd) : '';
+    // Calculate ITClosingDate by adding ITClosingDay to today's date
+    const daysToAdd = fullObject?.ITClosingDay ?? 2;
+    const calculatedClosingDate = fullObject ? getFormattedDate(daysToAdd) : '';
 
-  // match priority
-   const matchedPriorityObj=userpriority.find(
-    (p)=>p.name.toLowerCase()===fullObject?.priority?.toLowerCase()
-   );
-   console.log("matched priority",matchedPriorityObj);
+    // match priority
+    const matchedPriorityObj = userpriority.find(
+      (p) => p.name.toLowerCase() === fullObject?.priority?.toLowerCase()
+    );
+    console.log("matched priority", matchedPriorityObj);
 
-   const autoPriorityId=matchedPriorityObj?matchedPriorityObj.id:'';
-   console.log("autoPriorityId",autoPriorityId);
+    const autoPriorityId = matchedPriorityObj ? matchedPriorityObj.id : '';
+    console.log("autoPriorityId", autoPriorityId);
 
     if (fullObject?.issueTypeName === 'Other') {
       setOtherSelectedIssueBool(true);
@@ -324,52 +379,50 @@ export default function CreateTicket() {
     setFormData((prev) => ({
       ...prev,
       issueTypeId: issueId,
-      issueTypeDescription: '',
+
       userPriorityId: fullObject?.userPriorityId || '',
-      ITPriorityId:autoPriorityId,
+      ITPriorityId: autoPriorityId,
       ITClosingDate: calculatedClosingDate,
+      ITResourceId: prev.ticketTypeID === '1' && prev.ITResourceId ? prev.ITResourceId
+        : (fullObject?.ITResourceId ? String(fullObject.ITResourceId) : prev.ITResourceId),
     }))
 
   }
 
-  //4t dropdown choose for others dropdown
-  const handleIssueForChange = (e) => {
-    const issueFor = e.target.value;
-    if (issueFor === '2') {
-      setIssueForFlag(true);
-    } else {
-      setIssueForFlag(false);
-    }
+  const handleAssetIDChage = (e) => {
+    const currentAssetId = e.target.value;    // update form data as usual
 
-    const selectedSubCategory = subCategoryList.find(
-      (sub) => String(sub.id) === String(formData.ticketSubCategoryId)
-    );
-    const clearSubCategory =
-      issueFor === '1' &&
-      formData.ticketSubCategoryId &&
-      !isLaptopOrDesktop(selectedSubCategory);
-
-    if (clearSubCategory) {
-      setLapDeskFlag(false);
-    }
-
+    console.log("currentAssetId", currentAssetId);
     setFormData((prev) => ({
       ...prev,
-      issueFor,
-      ...(clearSubCategory && {
-        ticketSubCategoryId: '',
-        issueTypeId: '',
-        issueTypeDescription: '',
-        userPriorityId: '',
-        otherCategoryName: '',
-      }),
-    }));
+      assetID: currentAssetId
+
+    }))
+
+
   }
 
+
+ 
   const handleSubmit = async (e) => {
-    e.preventDefault();
-    setLoading(true);
-  };
+  e.preventDefault();
+      console.log("form submit", formData)
+   setLoading(true);
+  try {
+    const response = await axios.post(API_URLS.getpostSLAMasters,
+      formData
+    );
+
+    if (response.data?.success) {
+      alert('Ticket created successfully!');
+      // Optional: reset form or navigate to ticket list
+    }
+  } catch (error) {
+    console.error('Submit error:', error);
+    alert(error.response?.data?.message || 'Error creating ticket');
+  }
+};
+
   useEffect(() => {
     if (isEditing) return;
 
@@ -398,18 +451,32 @@ export default function CreateTicket() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formData.assetTypeID, assetTypes, locations, isEditing, masterLoading]);
 
-  // Get the currently selected sub-category ID
+  const selectedSubObj = subCategoryList.find(
+    (item) => String(item.id) === String(formData.ticketSubCategoryId)
+  );
 
-  const selectedSubCategory = subCategoryList.find((sub) => String(sub.id) === String(formData.ticketSubCategoryId));
-  const visibleSubCategoryList = formData.ticketTypeID === '1' && formData.issueFor === '1'
-    ? subCategoryList.filter(isLaptopOrDesktop)
-    : subCategoryList;
-  console.log('Selected Sub Category:', selectedSubCategory);
-  // check if 'Hardware-others' or 'Software-others' is selected
+  const allowedSoftwareIds =
+    String(formData.ticketTypeID) === '2' && selectedSubObj?.ITResourceIds
+      ? selectedSubObj.ITResourceIds.split(',').map((id) => id.trim())
+      : [];
 
-  const isOtherSelected = selectedSubCategory?.subCategoryName === 'Hardware-Others' ||
-    selectedSubCategory?.subCategoryName === 'Software-Others';
-  console.log('isOtherSelected:', isOtherSelected);
+  console.log("allowedSoftwareIds", allowedSoftwareIds);
+
+  // Works for BOTH Hardware ('1') and Software ('2')
+  const allowedITIds = selectedSubObj?.ITResourceIds
+    ? selectedSubObj.ITResourceIds.split(',').map((id) => id.trim())
+    : [];
+
+  // If Hardware is selected but sub-category isn't picked yet, still restrict to David (6627) & Srinivasan (6363)
+  const filteredITResources =
+    allowedITIds.length > 0
+      ? itResourceList.filter((emp) => allowedITIds.includes(String(emp.id)))
+      : String(formData.ticketTypeID) === '1'
+        ? itResourceList.filter((emp) => ['6627', '6363'].includes(String(emp.id)))
+        : itResourceList;
+
+
+
   return (
     <div style={styles.container}>
       <h1 style={styles.title}>{isEditing ? '✏️ Edit Ticket' : '➕ Add New Ticket'}</h1>
@@ -428,7 +495,7 @@ export default function CreateTicket() {
 
 
             <div style={styles.formGroup}>
-              <label style={styles.label}>Ticket Category <span style={styles.mandat}>*</span></label>
+              <label style={styles.label}> Category <span style={styles.mandat}>*</span></label>
               <select
                 name="ticketTypeID"
                 value={formData.ticketTypeID}
@@ -445,46 +512,17 @@ export default function CreateTicket() {
               </select>
             </div>
 
-
-            {
-              generalCategoryBool === false && hardwareCategoryBool===true &&(
-                <div style={styles.formGroup}>
-                  <label style={styles.label}>Issue For</label>
-                  <select
-                    name="issueFor"
-                    value={formData.issueFor}
-                    onChange={handleIssueForChange}
-                    style={styles.select}
-                    required
-                  >
-                    <option value="">Select Issue For</option>
-                    {issueForList.map(type => (
-                      <option key={type.id} value={type.id}>
-                        {type.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )
-            }
-
-
-
-
-
-
-
-            {visibleSubCategoryList.length > 0 && generalCategoryBool === false && (
+            {subCategoryList.length > 0 && generalCategoryBool === false && (
               <div style={styles.formGroup}>
                 <label style={styles.label}>
-                  Ticket Sub Category <span style={styles.mandat}>*</span>
+                  Sub Category <span style={styles.mandat}>*</span>
                 </label>
                 <select style={styles.select}
                   value={formData.ticketSubCategoryId || ''}
                   onChange={handleSubCategoryChange}
                 >
                   <option value="">Select Type</option>
-                  {visibleSubCategoryList.map((sub) => (
+                  {subCategoryList.map((sub) => (
                     <option key={sub.id} value={sub.id}>
                       {sub.subCategoryName}
                     </option>
@@ -500,29 +538,14 @@ export default function CreateTicket() {
                   <input
                     type="text"
                     name="assetID"
-                    value={assetIDListByEmployeeCode}
-
-                    style={styles.inputDisabled}
-
+                    value={formData.assetID}
+                    onChange={handleAssetIDChage}
+                    style={styles.input}
                   />
 
                 </div>
               )
             }
-
-            {isOtherSelected && generalCategoryBool === false && (
-              <div style={styles.formGroup}>
-                <label style={styles.label}>Other Category Name <span style={styles.mandat}>*</span></label>
-                <input
-                  type="text"
-                  name="otherCategoryName"
-                  value={formData.otherCategoryName}
-                  onChange={(e) => setFormData(prev => ({ ...prev, otherCategoryName: e.target.value }))}
-                  style={styles.input}
-                  placeholder="Enter Other Category Name"
-                />
-              </div>
-            )}
 
             {issueTypeList.length > 0 && generalCategoryBool === false && (
               <div style={styles.formGroup}>
@@ -546,12 +569,18 @@ export default function CreateTicket() {
             {
               otherSelectedIssueBool === true && generalCategoryBool === false && (
                 <div style={styles.formGroup}>
-                  <label style={styles.label}>Other Issue Description </label>
+                  <label style={styles.label}>Others Issue-Detail </label>
                   <input
                     type="text"
-                    name="otherAssetTypeDescription"
-                    value={formData.otherAssetTypeDescription}
-                    onChange={handleChange}
+                    name="otherIssueDescription"
+                    value={formData.otherIssueDescription}
+                    onChange={(e) =>
+                      setFormData(prev => ({
+                        ...prev,
+                        otherIssueDescription: e.target.value
+                      }))
+                    }
+
                     style={styles.input}
                     placeholder="Enter Asset Type Description"
                   />
@@ -559,17 +588,6 @@ export default function CreateTicket() {
 
               )
             }
-
-
-
-
-
-
-
-
-            
-
-
             {
               generalCategoryBool === false && (
                 <div style={styles.formGroup}>
@@ -577,7 +595,13 @@ export default function CreateTicket() {
                   <select
                     name="locationId"
                     value={formData.locationId}
-                    onChange={handleChange}
+
+                    onChange={(e) =>
+                      setFormData(prev => ({
+                        ...prev,
+                        locationId: e.target.value
+                      }))
+                    }
                     style={styles.select}
                     required
                   >
@@ -591,16 +615,45 @@ export default function CreateTicket() {
                 </div>
               )
             }
+            {
+              generalCategoryBool === false && (
+                <div style={styles.formGroup}>
+                  <label style={styles.label}>Remarks<span style={styles.mandat}>*</span></label>
+                  <input
+                    type="text"
+                    name="remark"
+                    value={formData.remark}
+
+                    onChange={(e) =>
+                      setFormData(prev => ({
+                        ...prev,
+                        remark: e.target.value
+                      }))
+                    }
+                    style={styles.input}
+                    placeholder="Enter Issue Subject"
+                  />
+
+
+                </div>
+              )
+            }
 
 
             {
               generalCategoryBool === false && (
                 <div style={styles.formGroup}>
-                  <label style={styles.label}>User Priority</label>
+                  <label style={styles.label}> Priority</label>
                   <select
                     name="userPriorityId"
                     value={formData.userPriorityId}
-                    onChange={handleChange}
+
+                    onChange={(e) =>
+                      setFormData(prev => ({
+                        ...prev,
+                        userPriorityId: e.target.value
+                      }))
+                    }
                     style={styles.select}
                     required
                   >
@@ -615,16 +668,21 @@ export default function CreateTicket() {
               )
             }
 
-
             {
               generalCategoryBool === false && (
                 <div style={styles.formGroup}>
-                  <label style={styles.label}>User Expected Closing Date </label>
+                  <label style={styles.label}> Expected Closing Date </label>
                   <input
                     type="date"
                     name="expectedClosingDate"
                     value={formData.expectedClosingDate}
-                    onChange={handleChange}
+
+                    onChange={(e) =>
+                      setFormData(prev => ({
+                        ...prev,
+                        expectedClosingDate: e.target.value
+                      }))
+                    }
                     style={styles.input}
 
                   />
@@ -633,14 +691,21 @@ export default function CreateTicket() {
             }
 
             {
-              generalCategoryBool === false && (
+              generalCategoryBool === false && categoryBool === true && SLAFlag === true && (
                 <div style={styles.formGroup}>
-                  <label style={styles.label}>IT Priority</label>
+                  <label style={styles.label}>SLA-Priority</label>
                   <select
                     name="ITPriorityId"
                     value={formData.ITPriorityId}
-                    onChange={handleChange} disabled
-                    style={{...styles.select,backgroundColor:'#f3f4f6',cursor:'not-allowed'}}
+
+                    onChange={(e) =>
+                      setFormData(prev => ({
+                        ...prev,
+                        ITPriorityId: e.target.value
+                      }))
+                    }
+                    disabled
+                    style={{ ...styles.select, backgroundColor: '#f3f4f6', cursor: 'not-allowed' }}
                     required
                   >
                     <option value="">Select IT Priority</option>
@@ -655,56 +720,75 @@ export default function CreateTicket() {
             }
 
             {
-              generalCategoryBool === false && (
+              generalCategoryBool === false && categoryBool === true && SLAFlag === true && (
                 <div style={styles.formGroup}>
-                  <label style={styles.label}>IT Closing Date </label>
+                  <label style={styles.label}>SLA-Closing Date </label>
                   <input
                     type="date"
                     name="ITClosingDate"
                     value={formData.ITClosingDate}
-                    onChange={handleChange} disabled
-                    style={{...styles.input,backgroundColor:'#f3f4f6',cursor:'not-allowed'}}
+
+                    onChange={(e) =>
+                      setFormData(prev => ({
+                        ...prev,
+                        ITClosingDate: e.target.value
+                      }))
+                    }
+                    disabled
+                    style={{ ...styles.input, backgroundColor: '#f3f4f6', cursor: 'not-allowed' }}
 
                   />
                 </div>
 
               )
             }
+
             {
-              generalCategoryBool === false && (
+              generalCategoryBool === false && categoryBool === true && SLAFlag === true && (
                 <div style={styles.formGroup}>
-                  <label style={styles.label}>Issue Subject<span style={styles.mandat}>*</span></label>
-                  {/* <input
-                    type="text"
-                    name="issueSubject"
-                    value={formData.issueSubject}
-                    onChange={handleChange}
-                    style={styles.input}
-                    placeholder="Enter Issue Subject"
-                  /> */}
+                  <label style={styles.label}>IT Resource</label>
+                  <select
+                    name="ITResourceId"
+                    value={formData.ITResourceId}
 
-                   <textarea
-                    name="issueSubject"
-                    value={formData.issueSubject}
-                    onChange={handleChange}
-                    style={styles.textarea}
-                    rows="3"
-                    placeholder="Enter Issue Subject"
-                  />
+                    onChange={(e) =>
+                      setFormData(prev => ({
+                        ...prev,
+                        ITResourceId: e.target.value
+                      }))
+                    }
+
+                    style={styles.select}
+
+                  >
+                    <option value="">Select IT Resource</option>
+                    {filteredITResources.map(emp => (
+                      <option key={emp.id} value={emp.id}>
+                        {emp.employeeName}({emp.employeeCode})
+                      </option>
+                    ))}
+                  </select>
                 </div>
               )
             }
+
 
             {
               generalCategoryBool === true && (
                 <div style={styles.formGroup}>
-                  <label style={styles.label}>General Detail </label>
+                  <label style={styles.label}>Requirement <span style={styles.mandat}>*</span> </label>
 
 
                   <textarea
-                    name="generalDetail"
-                    value={formData.generalDetail}
-                    onChange={handleChange}
+                    name="generalRequirement"
+                    value={formData.generalRequirement}
+                    onChange={(e) =>
+                      setFormData(prev => ({
+                        ...prev,
+                        generalRequirement: e.target.value
+                      }))
+                    }
+
                     style={styles.textarea}
                     rows="3"
                     placeholder="Any detail..."
@@ -735,7 +819,8 @@ export default function CreateTicket() {
         <div style={styles.buttonGroup}>
           <button
             type="button"
-            onClick={() => navigate('/assetdetails')}
+
+            onClick={() => navigate('/ithelpdesk')}
             style={styles.cancelButton}
           >
             Cancel
@@ -745,7 +830,7 @@ export default function CreateTicket() {
             style={styles.submitButton}
             disabled={loading}
           >
-            {loading ? 'Saving...' : (isEditing ? 'Update Asset' : 'Create Asset')}
+            {loading ? 'Saving...' : (isEditing ? 'Update' : 'Submit')}
           </button>
         </div>
       </form>

@@ -16,6 +16,11 @@ module.exports = (sequelize, DataTypes) => {
   TicketSubCategoryMaster.init({
     ticketCategoryId: {type:DataTypes.INTEGER, allowNull: false},
     subCategoryName: {type:DataTypes.STRING(100), allowNull: false},
+    ITResourceIds:{
+      type:DataTypes.STRING(100),
+      allowNull:true,
+    },
+
     isActive: {type:DataTypes.BOOLEAN, allowNull: false, defaultValue: true}
   }, {
     sequelize,

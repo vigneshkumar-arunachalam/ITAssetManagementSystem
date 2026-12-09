@@ -34,19 +34,24 @@ export const API_URLS = {
     tickets: `${API_BASE_URL}/tickets`,
     login: `${API_BASE_URL}/login`,
     changePassword: `${API_BASE_URL}/change-password`,
-  
+
     // ✅ Vendor endpoints (added)
     vendors: `${API_BASE_URL}/vendors`,
     vendorById: (id) => `${API_BASE_URL}/vendors/${id}`,                    // ✅ ADD
     vendorReactivate: (id) => `${API_BASE_URL}/vendors/${id}/reactivate`,  // ✅ ADD
-//asset by id
+    //asset by id
     getAssetById: (id) => `${API_BASE_URL}/getAssetById/${id}`,  // ✅ ADD
-//asset by employee code
+    //asset by employee code
     getAssetByEmployeeId: (employeeCode) => `${API_BASE_URL}/assets/employee/${employeeCode}`,  // ✅ ADD
 
     getTicketCategories: `${API_BASE_URL}/ticket-categories`,  // ✅ ADD
+    getITResources: `${API_BASE_URL}/it-resources`,  // ✅ ADD
     getTicketSubCategories: `${API_BASE_URL}/ticket-subcategories`,  // ✅ ADD 
-      getTicketIssueTypes: `${API_BASE_URL}/ticket-issue-types`,  // ✅ ADD 
+    getTicketIssueTypes: `${API_BASE_URL}/ticket-issue-types`,  // ✅ ADD 
+
+    getpostSLAMasters: `${API_BASE_URL}/sla-masters`,  // ✅ ADD 
+
+
 };
 
 export default API_URLS;
