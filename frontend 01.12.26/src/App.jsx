@@ -43,8 +43,7 @@ import AssetHandoverForm from './Pages/AssetHandoverForm';
 
 import AssetTakeoverForm from './Pages/AssetTakeoverForm';
 
-
-import TicketList from './Components/TicketList';
+import CreateTicket from './Components/CreateTicket';
 
 
 import './App.css';
@@ -355,7 +354,10 @@ function App() {
 
           {/* ============ Other pages ============ */}
 
-          <Route path="ithelpdesk" element={<TicketListDetails /> }></Route>
+          <Route path="/ithelpdesk" element={<TicketListDetails />} />
+          <Route path="/ithelpdesk/new" element={<CreateTicket />} />
+          <Route path="/ithelpdesk/edit/:id" element={<CreateTicket />} />
+          <Route path="/ticketlist" element={<Navigate to="/ithelpdesk" replace />} />
    
           <Route path="/purchase-orders" element={<PurchaseOrder />} />
           <Route path="/asset-test" element={<AssetTestPage />} />
@@ -365,9 +367,6 @@ function App() {
           <Route path="/reports" element={<Reports />} />
           <Route path="/assets/:id/handover-form" element={<AssetHandoverForm />} />
           <Route path="/assets/:id/takeover-form" element={<AssetTakeoverForm />} />
-         <Route path="/ticketlist" element={<TicketList  />} />
-
-
         </Route>
 
         {/* Fallback */}

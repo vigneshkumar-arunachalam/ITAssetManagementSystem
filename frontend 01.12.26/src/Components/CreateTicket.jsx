@@ -13,12 +13,15 @@ const getFormattedDate = (daysToAdd = 0) => {
   return `${year}-${month}-${day}`;
 }
 
+const toDateInputValue = (value) => (value ? String(value).slice(0, 10) : '');
 
 
-export default function CreateTicket() {
+export default function CreateTicket({ onSuccess, onCancel } = {}) {
   const { id } = useParams();
   const navigate = useNavigate();
   const [loading, setLoading] = useState(false);
+  const [ticketLoading, setTicketLoading] = useState(Boolean(id));
+  const [ticketError, setTicketError] = useState('');
 
   const [formData, setFormData] = useState({
     ticketTypeID: '',
@@ -34,60 +37,49 @@ export default function CreateTicket() {
     ITClosingDate: getFormattedDate(3),
     ITResourceId: '',
     generalRequirement: '',
-
-
+    status: 'Open',
   });
   const empCODE = localStorage.getItem('employeeCode');
-  console.log('Employee ID from localStorage:', empCODE);
 
   const [locations, setLocations] = useState([]);
-  const [employees, setEmployees] = useState([]);
   const [assetTypes, setAssetTypes] = useState([]);
   const [ticketCategories, setTicketCategories] = useState([]);
   const [subCategoryList, setSubCategoryList] = useState([]);
   const [issueTypeList, setIssueTypeList] = useState([]);
-  const [fetchingEmployee, setFetchingEmployee] = useState(false);
   const [masterLoading, setMasterLoading] = useState(false);
-  const [selectedIssueObj, setSelectedIssueObj] = useState(null);
-  const [otherSelectedIssueBool, setOtherSelectedIssueBool] = useState(false);
-  const [hardwareCategoryBool, setHardwareCategory] = useState(false);
-  const [softwareCategoryBool, setSoftwareCategory] = useState(false);
-  const [generalCategoryBool, setGeneralCategory] = useState(false);
-  const [categoryBool, setCategory] = useState(false);
-  const [lapDeskFlag, setLapDeskFlag] = useState(false);
-  const [SLAFlag, setSLAFlag] = useState(false);
 
   const [itResourceList, setITResourceList] = useState([]);
 
   const isEditing = !!id;
   const VEERAMANI_ID = '6480';
 
+  const handleCancel = () => {
+    if (onCancel) {
+      onCancel();
+      return;
+    }
+    navigate('/ithelpdesk');
+  };
 
   // Fetch master data
   useEffect(() => {
     const fetchMasterData = async () => {
       try {
         setMasterLoading(true);
-        const [locationsRes, employeesRes, assetTypesRes, getAssetByEmployeeCodeRes, ticketCategoriesRes] = await Promise.all([
+        const [locationsRes, assetTypesRes, getAssetByEmployeeCodeRes, ticketCategoriesRes] = await Promise.all([
           axios.get(API_URLS.locations),
-
-          axios.get(API_URLS.employeesDropdown),
           axios.get(API_URLS.assettypes),
           axios.get(API_URLS.getAssetByEmployeeId(empCODE)),
           axios.get(API_URLS.getTicketCategories)
         ]);
 
         setLocations(locationsRes.data.data || []);
-        //  console.log('Locations:', locationsRes.data.data || []);
-        setEmployees(employeesRes.data.data || []);
-        console.log('Employees:', employees);
         setAssetTypes(assetTypesRes.data.data || []);
-        //  console.log('Asset Types:', assetTypesRes.data.data || []);
         const assetID = getAssetByEmployeeCodeRes.data?.data?.[0]?.assetID || '';
-        setFormData((prev) => ({ ...prev, assetID }));
-        //  console.log('getAssetByEmployeeCodeRes:', getAssetByEmployeeCodeRes.data.data[0].assetID || []);
+        if (!isEditing) {
+          setFormData((prev) => ({ ...prev, assetID }));
+        }
         setTicketCategories(ticketCategoriesRes.data.data || []);
-        //  console.log('Ticket Categories:', ticketCategoriesRes.data.data || []);
 
       } catch (error) {
         console.error('❌ Error fetching master data:', error);
@@ -98,21 +90,57 @@ export default function CreateTicket() {
     };
 
     fetchMasterData();
-  }, []);
-
-
-
-
-
+  }, [empCODE, isEditing]);
 
   useEffect(() => {
-    // 1. If no category is selected, clear the list and stop
-    if (!formData.ticketTypeID) {
-      setSubCategoryList([]);
-      return;
-    }
-    axios.get(API_URLS.getTicketCategories)
-    // 2. Define a clean async function inside useEffect
+    if (!id) return;
+    let active = true;
+
+    const fetchTicket = async () => {
+      setTicketLoading(true);
+      setTicketError('');
+      try {
+        const response = await axios.get(`${API_URLS.getpostSLAMasters}/${id}`);
+        const data = response.data?.data;
+        if (!data) throw new Error('Ticket was not found.');
+
+        if (active) {
+          setFormData({
+            ticketTypeID: data.ticketTypeID ? String(data.ticketTypeID) : '',
+            ticketSubCategoryId: data.ticketSubCategoryId ? String(data.ticketSubCategoryId) : '',
+            assetID: data.assetID || '',
+            issueTypeId: data.issueTypeId ? String(data.issueTypeId) : '',
+            otherIssueDescription: data.otherIssueDescription || '',
+            locationId: data.locationId ? String(data.locationId) : '',
+            remark: data.remark || '',
+            userPriorityId: data.userPriorityId ? String(data.userPriorityId) : '',
+            expectedClosingDate: toDateInputValue(data.expectedClosingDate),
+            ITPriorityId: data.ITPriorityId ? String(data.ITPriorityId) : '',
+            ITClosingDate: toDateInputValue(data.ITClosingDate),
+            ITResourceId: data.ITResourceId ? String(data.ITResourceId) : '',
+            generalRequirement: data.generalRequirement || '',
+            status: data.status || 'Open',
+          });
+        }
+      } catch (requestError) {
+        if (active) {
+          setTicketError(requestError.response?.data?.message || requestError.message || 'Unable to load ticket.');
+        }
+      } finally {
+        if (active) setTicketLoading(false);
+      }
+    };
+
+    fetchTicket();
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  useEffect(() => {
+    if (!formData.ticketTypeID) return;
+    let active = true;
+
     const fetchSubCategories = async () => {
       try {
         const response = await axios.get(API_URLS.getTicketSubCategories,
@@ -123,25 +151,25 @@ export default function CreateTicket() {
           }
         );
 
-        setSubCategoryList(response.data?.data || []);
-
-
+        if (active) setSubCategoryList(response.data?.data || []);
       } catch (error) {
         console.error('Failed to fetch sub-categories:', error);
-        setSubCategoryList([]);
+        if (active) setSubCategoryList([]);
       }
     };
 
     fetchSubCategories();
+    return () => {
+      active = false;
+    };
   }, [formData.ticketTypeID]);
 
   // console.log('Sub Category List:', subCategoryList);
 
   useEffect(() => {
-    if (!formData.ticketTypeID || !formData.ticketSubCategoryId) {
+    if (!formData.ticketTypeID || !formData.ticketSubCategoryId) return;
+    let active = true;
 
-      return;
-    }
     const fetchIssueTypes = async () => {
       try {
         const res = await axios.get(API_URLS.getTicketIssueTypes, {
@@ -151,29 +179,27 @@ export default function CreateTicket() {
           },
 
         });
-        setIssueTypeList(res.data?.data || []);
+        if (active) setIssueTypeList(res.data?.data || []);
 
       } catch (error) {
         console.log("error fetching issue types", error);
-        setIssueTypeList([]);
+        if (active) setIssueTypeList([]);
       }
     };
     fetchIssueTypes();
 
-
-  }, [formData.ticketTypeID, formData.ticketSubCategoryId])
+    return () => {
+      active = false;
+    };
+  }, [formData.ticketTypeID, formData.ticketSubCategoryId]);
 
   // 1. load categories & IT resources on page load
 
   useEffect(() => {
-    axios.get(API_URLS.getTicketSubCategories)
-      .then((res) => setTicketCategories(res.data?.data || []))
-      .catch((err) => console.error(err));
-
     axios.get(API_URLS.getITResources)
       .then((res) => setITResourceList(res.data?.data || []))
       .catch((err) => console.log(err));
-  }, [])
+  }, []);
 
 
   // auto -assign IT Resource by location when category is Hardware('1)
@@ -183,96 +209,17 @@ export default function CreateTicket() {
     '147': '6627', // Coimbatore -> David Gunasekar Jesuraj
   };
 
-  useEffect(() => {
-    if (String(formData.ticketTypeID) === '1' && formData.locationId && itResourceList.length > 0) {
-      const selectedSub = subCategoryList.find(
-        (item) => String(item.id) === String(formData.ticketSubCategoryId)
-      );
-
-      // If Biometric is selected, always keep David (6627)
-      if (selectedSub?.subCategoryName === 'Biometric') {
-        setFormData((prev) => ({ ...prev, ITResourceId: '6627' }));
-        return;
-      }
-
-      // Otherwise auto-select Srinivasan for Chennai (142) or David for Coimbatore (147)
-      const locId = String(formData.locationId);
-      const preferredId = defaultHardwareLeadByLocation[locId] || '6627';
-
-      setFormData((prev) => ({
-        ...prev,
-        ITResourceId: preferredId,
-      }));
-    }
-  }, [formData.ticketTypeID, formData.locationId, formData.ticketSubCategoryId, subCategoryList, itResourceList]);
-
-
-  // Fetch employee details (fallback if selectedOption not available)
-  const fetchEmployeeDetails = async (employeeCode) => {
-    if (!employeeCode) {
-      setFormData(prev => ({
-        ...prev,
-        locationId: '',
-        departmentId: ''
-      }));
-      return;
-    }
-
-    try {
-      setFetchingEmployee(true);
-      //  console.log("fetchingEmployee", fetchingEmployee)
-      const response = await axios.get(`${API_URLS.employees}/code/${employeeCode}`);
-
-      if (response.data.success) {
-        const employee = response.data.data;
-        setFormData(prev => ({
-          ...prev,
-          locationId: employee.locationId || '',
-          departmentId: employee.departmentId || ''
-        }));
-      }
-    } catch (error) {
-      console.error('❌ Error fetching employee details:', error);
-    } finally {
-      setFetchingEmployee(false);
-      console.log("fetchingEmployee", fetchingEmployee);
-    }
-  };
-
-
-
   //1st dropdown=category dropdown
   const handleCategoryChange = (e) => {
     const categoryId = e.target.value;
-
-
-    setLapDeskFlag(false);
-
-
-    if (categoryId === '1' || categoryId === '2' || categoryId === '3') {
-      setCategory(true);
-    } else {
-      setCategory(false);
-    }
     let autoITResource = '';
     if (categoryId === '1') {
-      setHardwareCategory(true);
-      setSoftwareCategory(false);
-      setGeneralCategory(false);
-      autoITResource = defaultHardwareLeadByLocation[String(formData.locationId)]
-    } else if (categoryId === '2') {
-      setHardwareCategory(false);
-      setSoftwareCategory(true);
-      setGeneralCategory(false);
-
-    } else {
-      setHardwareCategory(false);
-      setSoftwareCategory(false);
-      setGeneralCategory(true);
-      console.log("softwareCategoryBool", softwareCategoryBool)
+      autoITResource = defaultHardwareLeadByLocation[String(formData.locationId)] || '6627';
+    } else if (categoryId === '3') {
       autoITResource = VEERAMANI_ID;
-
     }
+    setSubCategoryList([]);
+    setIssueTypeList([]);
     setFormData((prev) => ({
       ...prev,
       ticketTypeID: e.target.value,
@@ -289,13 +236,7 @@ export default function CreateTicket() {
 
   const handleSubCategoryChange = (e) => {
     const subId = e.target.value;
-    setOtherSelectedIssueBool(false);
-
-    if (subId == 1 || subId == 2) {
-      setLapDeskFlag(true);
-    } else {
-      setLapDeskFlag(false);
-    }
+    setIssueTypeList([]);
 
     const selectedSub = subCategoryList.find(
       (item) => String(item.id) === String(subId)
@@ -339,89 +280,62 @@ export default function CreateTicket() {
   // handle issue type change event
   const handleIssueTypeChange = (e) => {
     const issueId = e.target.value;
-    if (issueId) {
-      setSLAFlag(true);
-    } else {
-      setSLAFlag(false);
-    }
-    //1.find the full object from issueTypeList
-
     const fullObject = issueTypeList.find((item) => String(item.id) === String(issueId)) || null;
-
-    // store full object
-    setSelectedIssueObj(fullObject.issueTypeName);
-    console.log("selected selectedIssueObj", selectedIssueObj);
-    console.log("selected issue full object", fullObject.issueTypeName);
-
-    // Calculate ITClosingDate by adding ITClosingDay to today's date
-    const daysToAdd = fullObject?.ITClosingDay ?? 2;
-    const calculatedClosingDate = fullObject ? getFormattedDate(daysToAdd) : '';
-
-    // match priority
-    const matchedPriorityObj = userpriority.find(
-      (p) => p.name.toLowerCase() === fullObject?.priority?.toLowerCase()
-    );
-    console.log("matched priority", matchedPriorityObj);
-
-    const autoPriorityId = matchedPriorityObj ? matchedPriorityObj.id : '';
-    console.log("autoPriorityId", autoPriorityId);
-
-    if (fullObject?.issueTypeName === 'Other') {
-      setOtherSelectedIssueBool(true);
-      console.log("otherSelectedIssueBool-inside if", otherSelectedIssueBool);
-
-    } else {
-      setOtherSelectedIssueBool(false);
-      console.log("otherSelectedIssueBool-outside if", otherSelectedIssueBool)
+    if (!fullObject) {
+      setFormData((prev) => ({ ...prev, issueTypeId: issueId, userPriorityId: '' }));
+      return;
     }
 
-    // update form data as usual
+    const calculatedClosingDate = getFormattedDate(fullObject.ITClosingDay ?? 2);
+    const matchedPriorityObj = userpriority.find(
+      (priority) => priority.name.toLowerCase() === fullObject.priority?.toLowerCase()
+    );
     setFormData((prev) => ({
       ...prev,
       issueTypeId: issueId,
-
       userPriorityId: fullObject?.userPriorityId || '',
-      ITPriorityId: autoPriorityId,
+      ITPriorityId: matchedPriorityObj?.id || '',
       ITClosingDate: calculatedClosingDate,
       ITResourceId: prev.ticketTypeID === '1' && prev.ITResourceId ? prev.ITResourceId
         : (fullObject?.ITResourceId ? String(fullObject.ITResourceId) : prev.ITResourceId),
-    }))
-
-  }
+    }));
+  };
 
   const handleAssetIDChage = (e) => {
-    const currentAssetId = e.target.value;    // update form data as usual
-
-    console.log("currentAssetId", currentAssetId);
+    const currentAssetId = e.target.value;
     setFormData((prev) => ({
       ...prev,
-      assetID: currentAssetId
+      assetID: currentAssetId,
+    }));
+  };
 
-    }))
-
-
-  }
-
-
- 
   const handleSubmit = async (e) => {
-  e.preventDefault();
-      console.log("form submit", formData)
-   setLoading(true);
-  try {
-    const response = await axios.post(API_URLS.getpostSLAMasters,
-      formData
-    );
+    e.preventDefault();
+    setLoading(true);
+    try {
+      const payload = { ...formData };
+      if (!isEditing) {
+        const loggedInEmployeeId = localStorage.getItem('employeeID');
+        payload.raisedBy = loggedInEmployeeId ? Number(loggedInEmployeeId) : null;
+      }
 
-    if (response.data?.success) {
-      alert('Ticket created successfully!');
-      // Optional: reset form or navigate to ticket list
+      const response = isEditing
+        ? await axios.put(`${API_URLS.getpostSLAMasters}/${id}`, payload)
+        : await axios.post(API_URLS.getpostSLAMasters, payload);
+      if (response.data?.success === false) {
+        throw new Error(response.data.message || 'The ticket could not be saved.');
+      }
+
+      window.alert(isEditing ? 'Ticket updated successfully!' : 'Ticket created successfully!');
+      if (onSuccess) onSuccess();
+      else navigate('/ithelpdesk');
+    } catch (requestError) {
+      console.error('Submit error:', requestError);
+      window.alert(requestError.response?.data?.message || requestError.message || 'Error saving ticket.');
+    } finally {
+      setLoading(false);
     }
-  } catch (error) {
-    console.error('Submit error:', error);
-    alert(error.response?.data?.message || 'Error creating ticket');
-  }
-};
+  };
 
   useEffect(() => {
     if (isEditing) return;
@@ -454,6 +368,16 @@ export default function CreateTicket() {
   const selectedSubObj = subCategoryList.find(
     (item) => String(item.id) === String(formData.ticketSubCategoryId)
   );
+  const categoryId = String(formData.ticketTypeID);
+  const hardwareCategoryBool = categoryId === '1';
+  const generalCategoryBool = categoryId === '3';
+  const categoryBool = ['1', '2', '3'].includes(categoryId);
+  const lapDeskFlag = hardwareCategoryBool && ['1', '2'].includes(String(selectedSubObj?.id));
+  const SLAFlag = Boolean(formData.issueTypeId);
+  const selectedIssue = issueTypeList.find(
+    (item) => String(item.id) === String(formData.issueTypeId)
+  );
+  const otherSelectedIssueBool = selectedIssue?.issueTypeName === 'Other';
 
   const allowedSoftwareIds =
     String(formData.ticketTypeID) === '2' && selectedSubObj?.ITResourceIds
@@ -475,7 +399,18 @@ export default function CreateTicket() {
         ? itResourceList.filter((emp) => ['6627', '6363'].includes(String(emp.id)))
         : itResourceList;
 
+  if (ticketLoading) {
+    return <p role="status" style={styles.container}>Loading ticket...</p>;
+  }
 
+  if (ticketError) {
+    return (
+      <div style={styles.container}>
+        <p role="alert">{ticketError}</p>
+        <button type="button" onClick={handleCancel} style={styles.cancelButton}>Back to tickets</button>
+      </div>
+    );
+  }
 
   return (
     <div style={styles.container}>
@@ -483,7 +418,7 @@ export default function CreateTicket() {
 
       {isEditing && (
         <div style={styles.editBanner}>
-          ⚠️ Editing Asset: <strong>{formData.assetID}</strong> - Make changes and click "Update Asset"
+          Editing ticket <strong>{id}</strong> - make changes and click Update.
         </div>
       )}
 
@@ -595,13 +530,16 @@ export default function CreateTicket() {
                   <select
                     name="locationId"
                     value={formData.locationId}
-
-                    onChange={(e) =>
-                      setFormData(prev => ({
-                        ...prev,
-                        locationId: e.target.value
-                      }))
-                    }
+                    onChange={(event) => {
+                      const locationId = event.target.value;
+                      setFormData((previous) => ({
+                        ...previous,
+                        locationId,
+                        ...(previous.ticketTypeID === '1' ? {
+                          ITResourceId: defaultHardwareLeadByLocation[locationId] || '6627',
+                        } : {}),
+                      }));
+                    }}
                     style={styles.select}
                     required
                   >
@@ -798,15 +736,24 @@ export default function CreateTicket() {
               )
             }
 
-
-            {
-              generalCategoryBool === true && (
-                <div style={styles.formGroup}>
-
-                </div>
-
-              )
-            }
+            {isEditing && (
+              <div style={styles.formGroup}>
+                <label style={styles.label}>Status</label>
+                <select
+                  name="status"
+                  value={formData.status || 'Open'}
+                  onChange={(event) => setFormData((previous) => ({
+                    ...previous,
+                    status: event.target.value,
+                  }))}
+                  style={styles.select}
+                >
+                  {['Open', 'In Progress', 'Date Extended', 'Resolved', 'Closed', 'Beyond Target Date'].map((status) => (
+                    <option key={status} value={status}>{status}</option>
+                  ))}
+                </select>
+              </div>
+            )}
 
 
           </div>
@@ -819,8 +766,7 @@ export default function CreateTicket() {
         <div style={styles.buttonGroup}>
           <button
             type="button"
-
-            onClick={() => navigate('/ithelpdesk')}
+            onClick={handleCancel}
             style={styles.cancelButton}
           >
             Cancel

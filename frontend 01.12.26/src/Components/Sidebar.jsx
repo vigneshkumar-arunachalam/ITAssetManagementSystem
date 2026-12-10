@@ -53,7 +53,6 @@ const menuSections = [
     children: [
       { label: 'Reports',   path: '/reports',   icon: '◫' },
       { label: 'Asset Log', path: '/asset-log', icon: '≡' },
-          { label: 'TicketList', path: '/ticketlist', icon: '≡' },
     ],
   },
 ];

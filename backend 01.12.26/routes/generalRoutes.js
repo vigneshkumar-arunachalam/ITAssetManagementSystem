@@ -26,5 +26,13 @@ router.post('/sla-masters', slaMasterController.createSLAMaster);
 // Get- SLA masters
 router.get('/sla-masters', slaMasterController.getAllSLAMasters);
 
+// Get- SLA masters by specific id
+router.get('/sla-masters/:id', slaMasterController.getSLAMasterById);
+// put-Update SLA masters by specific id
+router.put('/sla-masters/:id', slaMasterController.updateSLAMaster);
+//delete SLA master by specific id
+router.delete('/sla-masters/:id', slaMasterController.deleteSLAMaster);
+
+
 
 module.exports=router;

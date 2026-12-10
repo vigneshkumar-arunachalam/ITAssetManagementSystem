@@ -20,6 +20,14 @@ module.exports = (sequelize, DataTypes) => {
         foreignKey: 'ITResourceId',
         as: 'itResource',
       });
+      SLAMaster.belongsTo(models.LocationMaster, {
+        foreignKey: 'locationId',
+        as: 'location',
+      });
+      SLAMaster.belongsTo(models.EmployeeMaster, {
+        foreignKey: 'raisedBy',
+        as: 'raisedByEmployee',
+      });
     }
   }
 
@@ -38,6 +46,10 @@ module.exports = (sequelize, DataTypes) => {
       ITClosingDate: { type: DataTypes.DATEONLY, allowNull: true },
       ITResourceId: { type: DataTypes.INTEGER, allowNull: true },
       generalRequirement: { type: DataTypes.TEXT, allowNull: true },
+      raisedBy: {
+        type: DataTypes.INTEGER,
+        allowNull: true,
+      },
       status: { type: DataTypes.STRING(50), allowNull: false, defaultValue: 'Open' },
       isActive: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
     },

@@ -31,7 +31,6 @@ export const API_URLS = {
 
     assetLog: `${API_BASE_URL}/asset-transfers/asset-log`,   // ✅ ADD THIS LINE
 
-    tickets: `${API_BASE_URL}/tickets`,
     login: `${API_BASE_URL}/login`,
     changePassword: `${API_BASE_URL}/change-password`,
 

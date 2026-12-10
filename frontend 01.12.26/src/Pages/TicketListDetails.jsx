@@ -1,59 +1,20 @@
-import { useState } from 'react';
-import CreateTicket from '../Components/CreateTicket';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import axios from 'axios';
+import API_URLS from '../config/api';
 
-const INITIAL_TICKETS = [
-  {
-    id: 1,
-    ticketNumber: 'TKT-00141',
-    
-    raisedDate: '2026-12-01',
-    raisedTime: '10:30 AM',
-    issueCategory: 'Hardware',
-    assetCode: 'CACPL-LAP-045',
-    issueSubType: 'RAM Problem',
-    empPriority: 'High',
-    itPriority: 'High',
-    empExpectedClosingDate: '2026-12-02',
-    itExpectedClosingDate: '2026-12-02',
-    assignedToName: 'David',
-    status: 'Open',
-    locationName: 'Coimbatore Corporate (CBE/CO)',
-    raisedByName: 'Vigneshkumar A',
-    description: 'Laptop freezing frequently while running ERP and Excel.',
-  },
-  {
-    id: 2,
-    ticketNumber: 'TKT-00142',
-    issueCategory: 'Software',
-     
-    softwareType: 'SAP',
-    issueSubType: 'Account Statement',
-    empPriority: 'Medium',
-    itPriority: 'Medium',
-    empExpectedClosingDate: '2026-12-04',
-    itExpectedClosingDate: '2026-12-04',
-    assignedToName: 'Nantha',
-    status: 'In Progress',
-    locationName: 'Erode TR (ERD/TR)',
-    raisedByName: 'Karthik R',
-    description: 'SAP GUI crashing on invoice posting screen.',
-  },
-  {
-    id: 3,
-    ticketNumber: 'TKT-00143',
-    issueCategory: 'General',
+const priorityLabels = {
+  1: 'High',
+  2: 'Medium',
+  3: 'Low',
+};
 
-    generalRequirement: 'Printer purchase',
-    itPriority: 'Low',
-    empExpectedClosingDate: '2026-12-06',
-    itExpectedClosingDate: '2026-12-06',
-    assignedToName: 'Veeramani',
-    status: 'Resolved',
-    locationName: 'Coimbatore HO (CBE/HO)',
-    raisedByName: 'Priya S',
-    itRemarks: 'Email created and biometric enrolled.',
-  },
-];
+function getPriorityLabel(priorityId) {
+  if (priorityId && typeof priorityId === 'object') {
+    return priorityId.priorityName || priorityId.name || 'Not set';
+  }
+  return priorityLabels[priorityId] || priorityId || 'Not set';
+}
 
 function getPriorityBadge(priority) {
   const colors = {
@@ -61,10 +22,11 @@ function getPriorityBadge(priority) {
     Medium: 'bg-amber-100 text-amber-700',
     Low: 'bg-green-100 text-green-700',
   };
+  const label = getPriorityLabel(priority);
 
   return (
-    <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${colors[priority] || 'bg-gray-100 text-gray-700'}`}>
-      {priority || 'Not set'}
+    <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${colors[label] || 'bg-gray-100 text-gray-700'}`}>
+      {label}
     </span>
   );
 }
@@ -87,7 +49,7 @@ function getStatusBadge(status) {
 function formatDate(date) {
   if (!date) return '—';
 
-  const parsedDate = new Date(`${date}T00:00:00`);
+  const parsedDate = new Date(`${String(date).slice(0, 10)}T00:00:00`);
   return Number.isNaN(parsedDate.getTime()) ? '—' : parsedDate.toLocaleDateString();
 }
 
@@ -96,50 +58,104 @@ export default function TicketListDetails() {
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [priorityFilter, setPriorityFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
-  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [ticketList, setTicketList] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const navigate = useNavigate();
 
-  const filteredTickets = INITIAL_TICKETS.filter((ticket) => {
+  useEffect(() => {
+    let active = true;
+
+    const fetchTickets = async () => {
+      setLoading(true);
+      setError('');
+
+      try {
+        const response = await axios.get(API_URLS.getpostSLAMasters);
+        const data = response.data?.data ?? response.data;
+        if (!Array.isArray(data)) {
+          throw new Error('The ticket API returned an invalid response.');
+        }
+        if (active) setTicketList(data);
+      } catch (requestError) {
+        if (active) {
+          setError(requestError.response?.data?.message || requestError.message || 'Unable to load tickets.');
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+
+    fetchTickets();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const categories = useMemo(
+    () => [...new Set(ticketList.map((ticket) => ticket.category?.categoryName).filter(Boolean))],
+    [ticketList]
+  );
+
+  const filteredTickets = useMemo(() => {
     const query = search.trim().toLowerCase();
-    const matchesSearch = [
-      ticket.ticketNumber,
-      ticket.assetCode,
-      ticket.softwareType,
-      ticket.raisedByName,
-      ticket.assignedToName,
-      ticket.description,
-      ticket.generalRequirement,
-    ].some((value) => String(value || '').toLowerCase().includes(query));
-    const matchesCategory = categoryFilter === 'All' || ticket.issueCategory === categoryFilter;
-    const matchesPriority = priorityFilter === 'All'
-      || (ticket.itPriority || ticket.empPriority) === priorityFilter;
-    const matchesStatus = statusFilter === 'All' || ticket.status === statusFilter;
 
-    return matchesSearch && matchesCategory && matchesPriority && matchesStatus;
-  });
+    return ticketList.filter((ticket) => {
+      const priority = getPriorityLabel(ticket.ITPriorityId || ticket.userPriorityId);
+      const searchableValues = [
+        ticket.id,
+        ticket.ticketNumber,
+        ticket.assetID,
+        ticket.category?.categoryName,
+        ticket.subCategory?.subCategoryName,
+        ticket.issueType?.issueTypeName,
+        ticket.otherIssueDescription,
+        ticket.generalRequirement,
+        ticket.location?.locationName,
+        ticket.remark,
+        ticket.itResource?.employeeName,
+        ticket.raisedByEmployee?.employeeName,
+        ticket.status,
+      ];
+      const matchesSearch = searchableValues.some((value) =>
+        String(value || '').toLowerCase().includes(query)
+      );
+      const matchesCategory = categoryFilter === 'All'
+        || ticket.category?.categoryName === categoryFilter;
+      const matchesPriority = priorityFilter === 'All' || priority === priorityFilter;
+      const matchesStatus = statusFilter === 'All' || ticket.status === statusFilter;
 
-  // switch to create ticket form
-  if (showCreateForm) {
-    return (
-      <CreateTicket
-        onSuccess={() => setShowCreateForm(false)}
-        onCancel={() => setShowCreateForm(false)}
-      />
-    );
-  }
+      return matchesSearch && matchesCategory && matchesPriority && matchesStatus;
+    });
+  }, [ticketList, search, categoryFilter, priorityFilter, statusFilter]);
+
+  const handleDelete = async (id) => {
+    if (!window.confirm('Are you sure you want to delete this ticket?')) return;
+
+    try {
+      const response = await axios.delete(`${API_URLS.getpostSLAMasters}/${id}`);
+      if (response.data?.success === false) {
+        throw new Error(response.data.message || 'The ticket could not be deleted.');
+      }
+      setTicketList((currentTickets) => currentTickets.filter((ticket) => ticket.id !== id));
+    } catch (requestError) {
+      window.alert(requestError.response?.data?.message || requestError.message || 'Failed to delete ticket.');
+    }
+  };
 
   return (
     <div className="min-h-screen bg-gray-50 p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-4 rounded-lg bg-white p-4 shadow-sm">
         <div>
-          <h1 className="text-xl font-bold text-gray-800">Ticketing System(Helpdesk)</h1>
-          <p className="text-xs text-gray-500">{filteredTickets.length} sample tickets</p>
+          <h1 className="text-xl font-bold text-gray-800">Ticketing System (Helpdesk)</h1>
+          <p className="text-xs text-gray-500">{filteredTickets.length} tickets</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
           <input
             type="search"
             aria-label="Search tickets"
-            placeholder="Search ticket, asset, or employee..."
+            placeholder="Search tickets..."
             className="w-64 rounded-md border px-3 py-1.5 text-sm"
             value={search}
             onChange={(event) => setSearch(event.target.value)}
@@ -152,9 +168,7 @@ export default function TicketListDetails() {
             onChange={(event) => setCategoryFilter(event.target.value)}
           >
             <option value="All">All Categories</option>
-            <option value="Hardware">Hardware</option>
-            <option value="Software">Software</option>
-            <option value="General">General</option>
+            {categories.map((category) => <option key={category} value={category}>{category}</option>)}
           </select>
 
           <select
@@ -176,87 +190,86 @@ export default function TicketListDetails() {
             onChange={(event) => setStatusFilter(event.target.value)}
           >
             <option value="All">All Statuses</option>
-            <option value="Open">Open</option>
-            <option value="In Progress">In Progress</option>
-            <option value="Date Extended">Date Extended</option>
-            <option value="Closed">Closed</option>
-            <option value="Beyond Target Date">Beyond Target Date</option>
+            {['Open', 'In Progress', 'Date Extended', 'Resolved', 'Closed', 'Beyond Target Date'].map((status) => (
+              <option key={status} value={status}>{status}</option>
+            ))}
           </select>
 
           <button
             type="button"
-            onClick={() => setShowCreateForm(true)}
-            className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-1.5 rounded-md text-sm font-medium"
+            onClick={() => navigate('/ithelpdesk/new')}
+            className="rounded-md bg-blue-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
           >
             + Add Ticket
           </button>
         </div>
       </div>
 
+      {error && <p role="alert" className="mb-4 rounded bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+
       <div className="overflow-x-auto rounded-lg bg-white shadow-sm">
         <table className="w-full border-collapse text-left">
           <thead>
             <tr className="border-b bg-gray-50 text-xs font-semibold uppercase text-gray-600">
               <th className="px-4 py-3">S.No</th>
-              <th className="px-4 py-3">Ticket ID</th>
-
+              <th className="px-4 py-3">TicketID</th>
               <th className="px-4 py-3">Category</th>
-              <th className="px-4 py-3">Asset / Software</th>
-              <th className="px-4 py-3">Issue</th>
-              <th className="px-4 py-3">Priority</th>
-              <th className="px-4 py-3">Assigned To</th>
+              <th className="px-4 py-3">Sub Category</th>
+              <th className="px-4 py-3">Issue Type</th>
+              <th className="px-4 py-3">Location</th>
+              <th className="px-4 py-3">Remark / Requirement</th>
+              <th className="px-4 py-3">User Priority</th>
               <th className="px-4 py-3">Expected Closing</th>
+              {/* <th className="px-4 py-3">IT Priority</th>
+              <th className="px-4 py-3">IT Closing</th> */}
               <th className="px-4 py-3">Status</th>
+              <th className="px-4 py-3">IT Resource</th>
               <th className="px-4 py-3">Raised By</th>
-              <th className="px-4 py-3">Action</th>
+              <th className="px-4 py-3">Actions</th>
             </tr>
           </thead>
           <tbody className="divide-y text-sm text-gray-700">
-            {filteredTickets.length === 0 ? (
-              <tr>
-                <td colSpan="9" className="py-8 text-center text-gray-400">
-                  No tickets found.
-                </td>
-              </tr>
+            {loading ? (
+              <tr><td colSpan="15" className="py-8 text-center text-gray-500">Loading tickets...</td></tr>
+            ) : !error && filteredTickets.length === 0 ? (
+              <tr><td colSpan="15" className="py-8 text-center text-gray-400">No tickets found.</td></tr>
             ) : (
-              filteredTickets.map((ticket) => {
-                const assetOrSoftware = ticket.issueCategory === 'Hardware'
-                  ? ticket.assetCode || 'Hardware'
-                  : ticket.issueCategory === 'Software'
-                    ? ticket.softwareType || 'Software'
-                    : 'General request';
-                const issue = ticket.issueCategory === 'General'
-                  ? ticket.generalRequirement
-                  : ticket.issueSubType || ticket.description;
-
-                return (
-                  <tr key={ticket.id} className="hover:bg-gray-50">
-                    <td className="px-4 py-3 font-medium">{ticket.id}</td>
-                    <td className="px-4 py-3 font-medium">{ticket.ticketNumber}</td>
-
-                    <td className="px-4 py-3">{ticket.issueCategory}</td>
-                    <td className="px-4 py-3">{assetOrSoftware}</td>
-                    <td className="px-4 py-3" title={issue}>{issue || '—'}</td>
-                    <td className="px-4 py-3">{getPriorityBadge(ticket.itPriority || ticket.empPriority)}</td>
-                    <td className="px-4 py-3">{ticket.assignedToName || 'Unassigned'}</td>
-                    <td className="px-4 py-3">
-                      {formatDate(ticket.itExpectedClosingDate || ticket.empExpectedClosingDate)}
-                    </td>
-                    <td className="px-4 py-3">{getStatusBadge(ticket.status)}</td>
-                    <td className="px-4 py-3">{ticket.raisedByName || '—'}</td>
-                    <td className="px-4 py-3 flex items-center gap-2">
-                      <button title="Edit">
-                        ✏️
-                      </button>
-
-                      <button title="Delete">
-                        🗑️
-                      </button>
-                    </td>
-
-                  </tr>
-                );
-              })
+              filteredTickets.map((ticket, index) => (
+                <tr key={ticket.id} className="hover:bg-gray-50">
+                  <td className="px-4 py-3 font-medium">{index + 1}</td>
+                  <td className="px-4 py-3 font-medium">{ticket.ticketNumber || `TKT-${ticket.id}`}</td>
+                  <td className="px-4 py-3">{ticket.category?.categoryName || '-'}</td>
+                  <td className="px-4 py-3">{ticket.subCategory?.subCategoryName || '-'}</td>
+                  <td className="px-4 py-3">{ticket.issueType?.issueTypeName || ticket.generalRequirement || '-'}</td>
+                  <td className="px-4 py-3">{ticket.location?.locationName || ticket.locationId || '-'}</td>
+                  <td className="px-4 py-3">{ticket.remark || ticket.otherIssueDescription || ticket.generalRequirement || '-'}</td>
+                  <td className="px-4 py-3">{getPriorityBadge(ticket.userPriorityId)}</td>
+                  <td className="px-4 py-3">{formatDate(ticket.expectedClosingDate)}</td>
+                  {/* <td className="px-4 py-3">{getPriorityBadge(ticket.ITPriorityId)}</td>
+                  <td className="px-4 py-3">{formatDate(ticket.ITClosingDate)}</td> */}
+                  <td className="px-4 py-3">{getStatusBadge(ticket.status)}</td>
+                  <td className="px-4 py-3">{ticket.itResource?.employeeName || '-'}</td>
+                  <td className="px-4 py-3">{ticket.raisedByEmployee?.employeeName || '-'}</td>
+                  <td className="flex items-center gap-2 px-4 py-3">
+                    <button
+                      type="button"
+                      title="Edit ticket"
+                      aria-label={`Edit ticket ${ticket.ticketNumber || ticket.id}`}
+                      onClick={() => navigate(`/ithelpdesk/edit/${ticket.id}`)}
+                    >
+                      ✏️
+                    </button>
+                    <button
+                      type="button"
+                      title="Delete ticket"
+                      aria-label={`Delete ticket ${ticket.ticketNumber || ticket.id}`}
+                      onClick={() => handleDelete(ticket.id)}
+                    >
+                      🗑️
+                    </button>
+                  </td>
+                </tr>
+              ))
             )}
           </tbody>
         </table>
