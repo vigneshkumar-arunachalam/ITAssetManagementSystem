@@ -7,7 +7,7 @@ const {
   LocationMaster,
 } = require('../models');
 
-const {Op}=require('sequelize');
+const { Op } = require('sequelize');
 
 // Helper: converts empty string "" to null
 const toNullableInt = (val) => (val === '' || val === null || val === undefined ? null : Number(val));
@@ -31,6 +31,9 @@ exports.createSLAMaster = async (req, res) => {
       ITResourceId,
       generalRequirement,
       raisedBy,
+      ITResourceDescription,
+      ITHeadDescription,
+      KPIStatus,
     } = req.body;
 
     if (!ticketTypeID) {
@@ -55,6 +58,9 @@ exports.createSLAMaster = async (req, res) => {
       ITResourceId: toNullableInt(ITResourceId),
       generalRequirement: toNullableStr(generalRequirement),
       raisedBy: toNullableInt(raisedBy),
+      ITResourceDescription: toNullableStr(ITResourceDescription),
+      ITHeadDescription: toNullableStr(ITHeadDescription),
+      KPIStatus: KPIStatus || 'Open',
     });
 
     return res.status(201).json({
@@ -269,6 +275,9 @@ exports.updateSLAMaster = async (req, res) => {
       ITResourceId,
       generalRequirement,
       status,
+      ITResourceDescription,
+      ITHeadDescription,
+      KPIStatus,
     } = req.body;
 
     await record.update({
@@ -286,6 +295,9 @@ exports.updateSLAMaster = async (req, res) => {
       ITResourceId: toNullableInt(ITResourceId),
       generalRequirement: toNullableStr(generalRequirement),
       status: status || record.status,
+      ITResourceDescription: toNullableStr(ITResourceDescription),
+      ITHeadDescription: toNullableStr(ITHeadDescription),
+      KPIStatus: KPIStatus || record.KPIStatus,
     });
 
     return res.status(200).json({
@@ -306,6 +318,17 @@ exports.updateSLAMaster = async (req, res) => {
 exports.deleteSLAMaster = async (req, res) => {
   try {
     const { id } = req.params;
+    const {deleteRemark}=req.body;
+
+    if(!deleteRemark || !deleteRemark.trim()){
+      return res.status(400).json({
+        success:false,
+        message:'Deletion remark is required',
+      });
+
+    }
+
+
     const record = await SLAMaster.findByPk(id);
 
     if (!record) {
@@ -315,7 +338,10 @@ exports.deleteSLAMaster = async (req, res) => {
       });
     }
 
-    await record.update({ isActive: false });
+    await record.update({ 
+      isActive: false,
+      deleteRemark:deleteRemark.trim(), 
+    });
 
     return res.status(200).json({
       success: true,

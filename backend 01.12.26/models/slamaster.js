@@ -50,6 +50,25 @@ module.exports = (sequelize, DataTypes) => {
         type: DataTypes.INTEGER,
         allowNull: true,
       },
+      ITResourceDescription: {
+        type: DataTypes.TEXT,
+        allowNull: true,
+      },
+      ITHeadDescription: {
+        type: DataTypes.TEXT,
+        allowNull: true,
+      },
+      KPIStatus: {
+        type: DataTypes.STRING(50),
+        allowNull: false,
+        defaultValue: 'Open',
+      },
+      deleteRemark: {
+  type: DataTypes.STRING(500),
+  allowNull: true,
+},
+
+
       status: { type: DataTypes.STRING(50), allowNull: false, defaultValue: 'Open' },
       isActive: { type: DataTypes.BOOLEAN, allowNull: false, defaultValue: true },
     },
