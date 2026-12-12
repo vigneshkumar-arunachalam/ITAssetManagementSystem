@@ -63,10 +63,18 @@ module.exports = (sequelize, DataTypes) => {
         allowNull: false,
         defaultValue: 'Open',
       },
+      userDescription: {
+        type: DataTypes.TEXT,
+        allowNull: true,
+      },
+      raiseConcern: {
+        type: DataTypes.TEXT,
+        allowNull: true,
+      },
       deleteRemark: {
-  type: DataTypes.STRING(500),
-  allowNull: true,
-},
+        type: DataTypes.STRING(500),
+        allowNull: true,
+      },
 
 
       status: { type: DataTypes.STRING(50), allowNull: false, defaultValue: 'Open' },

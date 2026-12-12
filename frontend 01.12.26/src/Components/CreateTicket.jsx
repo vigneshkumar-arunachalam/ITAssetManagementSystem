@@ -748,7 +748,7 @@ export default function CreateTicket({ onSuccess, onCancel } = {}) {
                   }))}
                   style={styles.select}
                 >
-                  {['Open', 'In Progress', 'Date Extended', 'Resolved', 'Closed', 'Beyond Target Date'].map((status) => (
+                  {['Open', 'In Progress',  'Resolved', 'Closed', ].map((status) => (
                     <option key={status} value={status}>{status}</option>
                   ))}
                 </select>
