@@ -49,6 +49,11 @@ export const API_URLS = {
     getTicketIssueTypes: `${API_BASE_URL}/ticket-issue-types`,  // ✅ ADD 
 
     getpostSLAMasters: `${API_BASE_URL}/sla-masters`,  // ✅ ADD 
+        getITResourceAll: `${API_BASE_URL}/it-resources`,  // ✅ ADD 
+
+
+
+
 
 
 };
