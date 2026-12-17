@@ -30,8 +30,9 @@ function getPriorityLabel(priorityId) {
   if (priorityId && typeof priorityId === 'object') {
     return priorityId.priorityName || priorityId.name || 'Not set';
   }
-  return priorityLabels[priorityId] || priorityId || 'Not set';
+  return priorityLabels[priorityId] || priorityId || 'Medium';
 }
+  
 
 function getPriorityBadge(priority) {
   const colors = {
@@ -350,9 +351,10 @@ export default function TicketListDetails() {
     <div className="min-h-screen bg-gray-50 p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-4 rounded-lg bg-white p-4 shadow-sm">
         <div>
-          <h1 className="text-xl font-bold text-gray-800">Ticketing System (Helpdesk)</h1>
+          <h1 className="text-xl font-bold text-gray-800">Helpdesk</h1>
           <p className="text-xs text-gray-500">{totalRecords} tickets</p>
         </div>
+        
 
         <div className="flex flex-wrap items-center gap-3">
           {/* My Tickets / All Tickets Tabs (Shown for IT Head & IT Department Staff) */}
@@ -469,7 +471,7 @@ export default function TicketListDetails() {
               <th className="px-4 py-3">Issue Type</th>
               {/* <th className="px-4 py-3">Location</th> */}
               <th className="px-4 py-3">Remark / Requirement</th>
-              <th className="px-4 py-3">User Priority</th>
+              <th className="px-4 py-3">IT Priority</th>
               <th className="px-4 py-3">IT Closing</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3">KPI Status</th>
@@ -526,7 +528,7 @@ export default function TicketListDetails() {
                     <td className="px-4 py-3">{ticket.issueType?.issueTypeName || ticket.generalRequirement || '-'}</td>
                     {/* <td className="px-4 py-3">{ticket.location?.locationName || ticket.locationId || '-'}</td> */}
                     <td className="px-4 py-3">{ticket.remark || ticket.otherIssueDescription || ticket.generalRequirement || '-'}</td>
-                    <td className="px-4 py-3">{getPriorityBadge(ticket.userPriorityId)}</td>
+                    <td className="px-4 py-3">{getPriorityBadge(ticket.ITPriorityId)}</td>
                     <td className="px-4 py-3">{formatDate(ticket.ITClosingDate)}</td>
                     <td className="px-4 py-3">{getStatusBadge(ticket.status)}</td>
                     <td className="px-4 py-3">{getKPIBadge(ticket.KPIStatus)}</td>
@@ -760,7 +762,7 @@ export default function TicketListDetails() {
                 type="submit"
                 className="rounded-md bg-blue-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
               >
-                Save Status
+                Update
               </button>
             </div>
           </form>
@@ -1090,22 +1092,22 @@ export default function TicketListDetails() {
                   </span>
                 </div>
 
-                <div className="rounded bg-gray-50 p-2.5">
+                {/* <div className="rounded bg-gray-50 p-2.5">
                   <span className="block font-semibold text-gray-500">User Priority</span>
                   <div className="mt-0.5">{getPriorityBadge(viewModalTicket.userPriorityId)}</div>
-                </div>
+                </div> */}
 
                 <div className="rounded bg-gray-50 p-2.5">
                   <span className="block font-semibold text-gray-500">IT Priority</span>
                   <div className="mt-0.5">{getPriorityBadge(viewModalTicket.ITPriorityId)}</div>
                 </div>
 
-                <div className="rounded bg-gray-50 p-2.5">
+                {/* <div className="rounded bg-gray-50 p-2.5">
                   <span className="block font-semibold text-gray-500">Expected Closing Date</span>
                   <span className="text-sm font-medium text-gray-800">
                     {formatDate(viewModalTicket.expectedClosingDate)}
                   </span>
-                </div>
+                </div> */}
 
                 <div className="rounded bg-gray-50 p-2.5">
                   <span className="block font-semibold text-gray-500">IT Closing Date (SLA)</span>

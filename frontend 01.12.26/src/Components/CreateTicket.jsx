@@ -31,7 +31,7 @@ export default function CreateTicket({ onSuccess, onCancel } = {}) {
     otherIssueDescription: '',
     locationId: '',
     remark: '',
-    userPriorityId: '',
+    userPriorityId: '2',
     expectedClosingDate: getFormattedDate(1),
     ITPriorityId: '',
     ITClosingDate: getFormattedDate(3),
@@ -578,55 +578,7 @@ export default function CreateTicket({ onSuccess, onCancel } = {}) {
             }
 
 
-            {
-              generalCategoryBool === false && (
-                <div style={styles.formGroup}>
-                  <label style={styles.label}> Priority</label>
-                  <select
-                    name="userPriorityId"
-                    value={formData.userPriorityId}
-
-                    onChange={(e) =>
-                      setFormData(prev => ({
-                        ...prev,
-                        userPriorityId: e.target.value
-                      }))
-                    }
-                    style={styles.select}
-                    required
-                  >
-                    <option value="">Select User Priority</option>
-                    {userpriority.map(type => (
-                      <option key={type.id} value={type.id}>
-                        {type.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )
-            }
-
-            {
-              generalCategoryBool === false && (
-                <div style={styles.formGroup}>
-                  <label style={styles.label}> Expected Closing Date </label>
-                  <input
-                    type="date"
-                    name="expectedClosingDate"
-                    value={formData.expectedClosingDate}
-
-                    onChange={(e) =>
-                      setFormData(prev => ({
-                        ...prev,
-                        expectedClosingDate: e.target.value
-                      }))
-                    }
-                    style={styles.input}
-
-                  />
-                </div>
-              )
-            }
+            
 
             {
               generalCategoryBool === false && categoryBool === true && SLAFlag === true && (
