@@ -32,7 +32,8 @@ router.get('/sla-masters/:id', slaMasterController.getSLAMasterById);
 router.put('/sla-masters/:id', slaMasterController.updateSLAMaster);
 //delete SLA master by specific id
 router.delete('/sla-masters/:id', slaMasterController.deleteSLAMaster);
-
+//sla dashboard
+router.get('/sla-dashboard', slaMasterController.getSLADashboard);
 
 
 module.exports=router;

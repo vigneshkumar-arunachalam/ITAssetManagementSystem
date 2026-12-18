@@ -45,6 +45,8 @@ import AssetTakeoverForm from './Pages/AssetTakeoverForm';
 
 import CreateTicket from './Components/CreateTicket';
 
+import HelpdeskDashboard from './Pages/HelpdeskDashboard';
+
 
 import './App.css';
 
@@ -341,6 +343,8 @@ function App() {
               </AssetTransferProvider>
             }
           />
+  {/* ============ 8. Helpdesk Dashboard ============ */}
+          <Route path="/ithelpdesk/dashboard" element={<HelpdeskDashboard />} />
 
           {/* ============ Asset Log ============ */}
           <Route

@@ -16,6 +16,12 @@ const menuSections = [
     path: '/ithelpdesk',        // ✅ direct link (no children)
      roles:[1,2,3]
   },
+  {
+    title: 'Ticket Dashboard',
+    icon: '💬', // You can also use '🛠️' or '💬'
+    path: '/ithelpdesk/dashboard',        // ✅ direct link (no children)
+     roles:[1,2,3]
+  },
    {
     title: 'Dashboard',
     icon: '⊞',

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import API_URLS from '../config/api';
+import * as XLSX from 'xlsx';
 
 const IT_HEAD_ID = '6480'; // Veeramani Rajendran
 
@@ -23,7 +24,7 @@ const categoryNameToId = {
   General: '3',
 };
 
-const STATUS_OPTIONS = ['Open', 'In Progress', 'Resolved', 'Closed'];
+const STATUS_OPTIONS = ['Open', 'In Progress', 'Resolved', 'Closed', 'Concern',];
 const KPI_OPTIONS = ['Open', 'On-time', 'Delayed'];
 
 function getPriorityLabel(priorityId) {
@@ -32,7 +33,7 @@ function getPriorityLabel(priorityId) {
   }
   return priorityLabels[priorityId] || priorityId || 'Medium';
 }
-  
+
 
 function getPriorityBadge(priority) {
   const colors = {
@@ -55,6 +56,7 @@ function getStatusBadge(status) {
     'In Progress': 'bg-amber-100 text-amber-700',
     Resolved: 'bg-green-100 text-green-700',
     Closed: 'bg-gray-100 text-gray-700',
+    Concern: 'bg-red-100 text-red-700',
   };
 
   return (
@@ -116,18 +118,52 @@ export default function TicketListDetails() {
   const [categoryFilter, setCategoryFilter] = useState('All');
   const [priorityFilter, setPriorityFilter] = useState('All');
   const [statusFilter, setStatusFilter] = useState('All');
+  const [kpiStatusFilter, setKpiStatusFilter] = useState('All');
+  //DATE FILTER
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  //EXCEL EXPORT
+  const [isExporting, setIsExporting] = useState(false);
+
+
 
   // Pagination states
   const [currentPage, setCurrentPage] = useState(1);
-  const [limit, setLimit] = useState(10);
+  const [limit, setLimit] = useState(5);
   const [totalPages, setTotalPages] = useState(1);
   const [totalRecords, setTotalRecords] = useState(0);
+  const [summaryCounts, setSummaryCounts] = useState(
+
+    {
+      ticketStatus: { open: 0, inProgress: 0, resolved: 0, closed: 0, concern: 0 },
+      kpiStatus: { open: 0, onTime: 0, delayed: 0 },
+    }
+  );
 
   const [ticketList, setTicketList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [refreshTrigger, setRefreshTrigger] = useState(0);
   const navigate = useNavigate();
+  // EXCEL
+  const PRIORITY_LABEL_MAP = { 1: 'High', 2: 'Medium', 3: 'Low' };
+
+  const EXPORT_COLUMNS = [
+    { key: 'sno', label: 'S.No', defaultSelected: true, getValue: (_, idx) => idx + 1 },
+    { key: 'ticketNumber', label: 'Ticket Number', defaultSelected: true, getValue: (t) => t.ticketNumber || `TKT-${t.id}` },
+    { key: 'category', label: 'Category', defaultSelected: true, getValue: (t) => t.category?.categoryName || '-' },
+    { key: 'subCategory', label: 'Sub Category', defaultSelected: true, getValue: (t) => t.subCategory?.subCategoryName || '-' },
+    { key: 'issueType', label: 'Issue Type', defaultSelected: true, getValue: (t) => t.issueType?.issueTypeName || t.generalRequirement || '-' },
+    { key: 'remark', label: 'Description / Remark', defaultSelected: true, getValue: (t) => t.remark || t.otherIssueDescription || t.generalRequirement || '-' },
+    { key: 'priority', label: 'Priority', defaultSelected: true, getValue: (t) => PRIORITY_LABEL_MAP[t.ITPriorityId] || t.ITPriorityId || '-' },
+    { key: 'location', label: 'Location', defaultSelected: true, getValue: (t) => t.location?.locationName || t.locationId || '-' },
+    { key: 'raisedBy', label: 'Raised By', defaultSelected: true, getValue: (t) => t.raisedByEmployee?.employeeName || '-' },
+    { key: 'assignedTo', label: 'Assigned Engineer', defaultSelected: true, getValue: (t) => t.itResource?.employeeName || '-' },
+    { key: 'closingDate', label: 'Closing Date', defaultSelected: true, getValue: (t) => (t.ITClosingDate ? formatDate(t.ITClosingDate) : '-') },
+    { key: 'status', label: 'Status', defaultSelected: true, getValue: (t) => t.status || '-' },
+    { key: 'kpiStatus', label: 'KPI Status', defaultSelected: true, getValue: (t) => t.KPIStatus || '-' },
+    { key: 'createdDate', label: 'Created Date', defaultSelected: true, getValue: (t) => (t.createdAt ? formatDate(t.createdAt) : '-') },
+  ];
 
   // Modal 1: IT Resource Status Change
   const [statusModalTicket, setStatusModalTicket] = useState(null);
@@ -188,12 +224,19 @@ export default function TicketListDetails() {
           params: {
             page: currentPage,
             limit,
+            // isExport: 'true',
             search: search.trim() || undefined,
+
             ticketTypeID: categoryFilter !== 'All' ? categoryNameToId[categoryFilter] : undefined,
             priority: priorityFilter !== 'All' ? priorityNameToId[priorityFilter] : undefined,
             status: statusFilter !== 'All' ? statusFilter : undefined,
+            kpiStatus: kpiStatusFilter !== 'All' ? kpiStatusFilter : undefined,
+
             employeeId: loggedInId || undefined,
             viewAll: canViewAll ? 'true' : 'false',
+            fromDate: fromDate || undefined,
+            toDate: toDate || undefined,
+
           },
         });
 
@@ -206,6 +249,14 @@ export default function TicketListDetails() {
           setTicketList(data);
           setTotalPages(response.data?.pagination?.totalPages || 1);
           setTotalRecords(response.data?.pagination?.totalRecords ?? data.length);
+          setSummaryCounts(
+            response.data?.summary || {
+              ticketStatus: { open: 0, inProgress: 0, resolved: 0, closed: 0, concern: 0 },
+              kpiStatus: { open: 0, onTime: 0, delayed: 0 },
+            }
+          );
+
+
         }
       } catch (requestError) {
         if (active) {
@@ -220,7 +271,7 @@ export default function TicketListDetails() {
       active = false;
       clearTimeout(timer);
     };
-  }, [currentPage, limit, search, categoryFilter, priorityFilter, statusFilter, refreshTrigger, activeTab, isITDept, isITHead, loggedInId]);
+  }, [currentPage, limit, search, categoryFilter, priorityFilter, fromDate, toDate, statusFilter, kpiStatusFilter, refreshTrigger, activeTab, isITDept, isITHead, loggedInId]);
 
   // Modal 1 Handlers
   const openStatusModal = (ticket) => {
@@ -251,6 +302,8 @@ export default function TicketListDetails() {
         status: statusForm.status,
         ITResourceDescription: statusForm.ITResourceDescription,
         KPIStatus: statusForm.KPIStatus,
+        actionBy: loggedInId || null,
+        actionRole: isITHead ? 'IT Head' : 'IT Resource',
       });
       setStatusModalTicket(null);
       setRefreshTrigger((prev) => prev + 1);
@@ -276,6 +329,8 @@ export default function TicketListDetails() {
       await axios.put(`${API_URLS.getpostSLAMasters}/${approveModalTicket.id}`, {
         ITHeadDescription: approveForm.ITHeadDescription,
         KPIStatus: approveForm.KPIStatus,
+        actionBy: loggedInId || null,
+        actionRole: 'IT Head',
       });
       setApproveModalTicket(null);
       setRefreshTrigger((prev) => prev + 1);
@@ -329,11 +384,15 @@ export default function TicketListDetails() {
           status: 'Closed',
           userDescription: userCloseForm.comment.trim(),
           KPIStatus: 'On-time',
+          actionBy: loggedInId || null,
+          actionRole: 'User',
         }
         : {
-          status: 'In Progress',
+          status: 'Concern',
           raiseConcern: userCloseForm.comment.trim(),
-          KPIStatus: calculateKPIStatus('In Progress', userCloseModalTicket.ITClosingDate),
+          KPIStatus: calculateKPIStatus('Concern', userCloseModalTicket.ITClosingDate),
+          actionBy: loggedInId || null,
+          actionRole: 'User',
         };
 
       await axios.put(`${API_URLS.getpostSLAMasters}/${userCloseModalTicket.id}`, payload);
@@ -344,17 +403,199 @@ export default function TicketListDetails() {
     }
   };
 
+
   const startRecord = totalRecords === 0 ? 0 : (currentPage - 1) * limit + 1;
   const endRecord = Math.min(currentPage * limit, totalRecords);
 
+  const handleExportExcel = async () => {
+    if (isExporting) return;
+
+
+
+    const activeColumns = EXPORT_COLUMNS.filter((col) => col.defaultSelected !== false);
+
+    if (activeColumns.length === 0) {
+      alert('Please select at least one column to export.');
+      return;
+    }
+
+    setIsExporting(true);
+
+    try {
+      const canViewAll = (isITHead || isITDept) && activeTab === 'all';
+
+      const response = await axios.get(API_URLS.getpostSLAMasters, {
+        params: {
+          page: 1,
+          limit: 10000,
+          search: search.trim() || undefined,
+          ticketTypeID: categoryFilter !== 'All' ? categoryNameToId[categoryFilter] : undefined,
+          priority: priorityFilter !== 'All' ? priorityNameToId[priorityFilter] : undefined,
+          status: statusFilter !== 'All' ? statusFilter : undefined,
+          kpiStatus: kpiStatusFilter !== 'All' ? kpiStatusFilter : undefined,
+          fromDate: fromDate || undefined,
+          toDate: toDate || undefined,
+          employeeId: loggedInId || undefined,
+          viewAll: canViewAll ? 'true' : 'false',
+        },
+      });
+
+      const allTickets = response.data?.data ?? response.data;
+      if (!Array.isArray(allTickets) || allTickets.length === 0) {
+        alert('No tickets found for the selected filters.');
+        return;
+      }
+
+      // Sheet 1: Dynamic Ticket Rows based on selected columns
+      const ticketRows = allTickets.map((ticket, idx) => {
+        const rowObj = {};
+        activeColumns.forEach((col) => {
+          rowObj[col.label] = col.getValue(ticket, idx, formatDate);
+        });
+        return rowObj;
+      });
+
+      // Sheet 2: Summary Breakdown
+      const countBy = (keyFn) => {
+        const map = {};
+        allTickets.forEach((t) => {
+          const key = keyFn(t) || 'Unspecified';
+          map[key] = (map[key] || 0) + 1;
+        });
+        return Object.entries(map).map(([Metric, Count]) => ({ Metric, Count }));
+      };
+
+      const summaryRows = [
+        { Group: 'OVERALL', Metric: 'Total Exported Tickets', Count: allTickets.length },
+        { Group: '', Metric: '', Count: '' },
+        ...countBy((t) => t.status).map((r) => ({ Group: 'By Ticket Status', ...r })),
+        { Group: '', Metric: '', Count: '' },
+        ...countBy((t) => t.KPIStatus).map((r) => ({ Group: 'By KPI Status', ...r })),
+        { Group: '', Metric: '', Count: '' },
+        ...countBy((t) => t.category?.categoryName).map((r) => ({ Group: 'By Category', ...r })),
+      ];
+
+      const workbook = XLSX.utils.book_new();
+      const ticketSheet = XLSX.utils.json_to_sheet(ticketRows);
+
+      // Auto-fit column widths dynamically
+      ticketSheet['!cols'] = activeColumns.map((col) => {
+        const maxCellLen = ticketRows.reduce((max, row) => {
+          const len = String(row[col.label] ?? '').length;
+          return len > max ? len : max;
+        }, col.label.length);
+        return { wch: Math.min(Math.max(maxCellLen + 3, 10), 45) };
+      });
+
+      const summarySheet = XLSX.utils.json_to_sheet(summaryRows);
+      summarySheet['!cols'] = [{ wch: 20 }, { wch: 26 }, { wch: 12 }];
+
+      XLSX.utils.book_append_sheet(workbook, ticketSheet, 'Tickets');
+      XLSX.utils.book_append_sheet(workbook, summarySheet, 'Summary');
+
+      const dateTag =
+        fromDate || toDate
+          ? `_${fromDate || 'start'}_to_${toDate || 'end'}`
+          : `_${new Date().toISOString().slice(0, 10)}`;
+
+      XLSX.writeFile(workbook, `Helpdesk_Tickets${dateTag}.xlsx`);
+    } catch (err) {
+      console.error('Export failed:', err);
+      alert('Failed to export tickets. Please try again.');
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const hasActiveFilters =
+    search.trim() !== '' ||
+    categoryFilter !== 'All' ||
+    priorityFilter !== 'All' ||
+    statusFilter !== 'All' ||
+    kpiStatusFilter !== 'All' ||
+    fromDate !== '' ||
+    toDate !== '';
+
+  const handleResetFilters = () => {
+    setSearch('');
+    setCategoryFilter('All');
+    setPriorityFilter('All');
+    setStatusFilter('All');
+    setKpiStatusFilter('All');
+    setFromDate('');
+    setToDate('');
+    setCurrentPage(1);
+  };
+
+
+
   return (
     <div className="min-h-screen bg-gray-50 p-6">
+
       <div className="mb-4 flex flex-wrap items-center justify-between gap-4 rounded-lg bg-white p-4 shadow-sm">
-        <div>
+        {/* <div>
           <h1 className="text-xl font-bold text-gray-800">Helpdesk</h1>
           <p className="text-xs text-gray-500">{totalRecords} tickets</p>
+        </div> */}
+
+        <div>
+          <div className="flex items-center gap-2">
+            <h1 className="text-xl font-bold text-gray-800">Helpdesk</h1>
+            <span className="rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">
+              {totalRecords} tickets
+            </span>
+          </div>
+
+          {/* Row 1: Ticket Status Pills */}
+          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text">
+            <span className="font-semibold text-gray-500">Ticket Status:</span>
+            {[
+              { label: 'Open', value: 'Open', count: summaryCounts.ticketStatus?.open ?? 0, active: 'bg-blue-600 text-white', idle: 'bg-blue-50 text-blue-700 hover:bg-blue-100' },
+              { label: 'In Progress', value: 'In Progress', count: summaryCounts.ticketStatus?.inProgress ?? 0, active: 'bg-amber-500 text-white', idle: 'bg-amber-50 text-amber-700 hover:bg-amber-100' },
+              { label: 'Resolved', value: 'Resolved', count: summaryCounts.ticketStatus?.resolved ?? 0, active: 'bg-purple-600 text-white', idle: 'bg-purple-50 text-purple-700 hover:bg-purple-100' },
+              { label: 'Closed', value: 'Closed', count: summaryCounts.ticketStatus?.closed ?? 0, active: 'bg-gray-700 text-white', idle: 'bg-gray-100 text-gray-700 hover:bg-gray-200' },
+              { label: 'Concern', value: 'Concern', count: summaryCounts.ticketStatus?.concern ?? 0, active: 'bg-red-700 text-white', idle: 'bg-red-100 text-red-700 hover:bg-red-200' },
+            ].map((pill) => (
+              <button
+                key={pill.value}
+                type="button"
+                onClick={() => {
+                  setStatusFilter((prev) => (prev === pill.value ? 'All' : pill.value));
+                  setCurrentPage(1);
+                }}
+                className={`rounded-full px-2.5 py-0.5 font-medium transition ${statusFilter === pill.value ? pill.active : pill.idle
+                  }`}
+              >
+                {pill.label}: {pill.count}
+              </button>
+            ))}
+          </div>
+
+          {/* Row 2: KPI Status Pills */}
+          <div className="mt-1 flex flex-wrap items-center gap-1.5 text">
+            <span className="font-semibold text-gray-500">KPI Status:</span>
+            {[
+              { label: 'Open', value: 'Open', count: summaryCounts.kpiStatus?.open ?? 0, active: 'bg-slate-600 text-white', idle: 'bg-slate-100 text-slate-700 hover:bg-slate-200' },
+              { label: 'On Time', value: 'On-time', count: summaryCounts.kpiStatus?.onTime ?? 0, active: 'bg-emerald-600 text-white', idle: 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' },
+              { label: 'Delayed', value: 'Delayed', count: summaryCounts.kpiStatus?.delayed ?? 0, active: 'bg-red-600 text-white', idle: 'bg-red-50 text-red-700 hover:bg-red-100' },
+            ].map((pill) => (
+              <button
+                key={pill.value}
+                type="button"
+                onClick={() => {
+                  setKpiStatusFilter((prev) => (prev === pill.value ? 'All' : pill.value));
+                  setCurrentPage(1);
+                }}
+                className={`rounded-full px-2.5 py-0.5 font-medium transition ${kpiStatusFilter === pill.value ? pill.active : pill.idle
+                  }`}
+              >
+                {pill.label}: {pill.count}
+              </button>
+            ))}
+          </div>
         </div>
-        
+
+
 
         <div className="flex flex-wrap items-center gap-3">
           {/* My Tickets / All Tickets Tabs (Shown for IT Head & IT Department Staff) */}
@@ -447,13 +688,77 @@ export default function TicketListDetails() {
               </option>
             ))}
           </select>
+          <select
+            aria-label="Filter by KPI status"
+            className="rounded-md border px-3 py-1.5 text-sm"
+            value={kpiStatusFilter}
+            onChange={(event) => {
+              setKpiStatusFilter(event.target.value);
+              setCurrentPage(1);
+            }}
+          >
+            <option value="All">All KPI Statuses</option>
+            <option value="Open">Open</option>
+            <option value="On-time">On Time</option>
+            <option value="Delayed">Delayed</option>
+
+          </select>
+          <div className="flex items-center gap-1.5">
+            <input
+              type="date"
+              aria-label="From date"
+              title="From Date"
+              className="rounded-md border px-2.5 py-1.5 text-sm text-gray-700"
+              value={fromDate}
+              max={toDate || undefined}
+              onChange={(event) => {
+                setFromDate(event.target.value);
+                setCurrentPage(1);
+              }}
+            />
+            <span className="text-xs text-gray-400">to</span>
+            <input
+              type="date"
+              aria-label="To date"
+              title="To Date"
+              className="rounded-md border px-2.5 py-1.5 text-sm text-gray-700"
+              value={toDate}
+              min={fromDate || undefined}
+              onChange={(event) => {
+                setToDate(event.target.value);
+                setCurrentPage(1);
+              }}
+            />
+          </div>
+
 
           <button
-            type="button"
+            type="button" style={{ cursor: 'pointer' }} title='DOWNLOAD'
+            onClick={handleExportExcel}
+            className="flex items-center gap-1.5 rounded-md border border-emerald-600 bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-100"
+          >
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
+            </svg>
+            DOWNLOAD EXCEL
+          </button>
+          {hasActiveFilters && (
+            <button
+              type="button" style={{ cursor: 'pointer' }} title='CLEAR FILTER'
+              onClick={handleResetFilters}
+              className="rounded-md border border-gray-300 bg-gray-100 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-200"
+            >
+              X CLEAR FILTER
+            </button>
+          )}
+
+
+          <button
+            type="button" title='ADD TICKET' style={{ cursor: 'pointer' }}
             onClick={() => navigate('/ithelpdesk/new')}
             className="rounded-md bg-blue-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
           >
-            + Add Ticket
+            + ADD TICKET
           </button>
         </div>
       </div>
@@ -496,7 +801,9 @@ export default function TicketListDetails() {
                 const needsITHeadApproval =
                   isPastSLADate(ticket.ITClosingDate) ||
                   ticket.KPIStatus === 'Delayed' ||
+                  ticket.status === 'Concern' ||
                   hasConcern;
+
                 console.log("needsITHeadApproval", needsITHeadApproval)
 
                 // Role Permissions
@@ -509,8 +816,8 @@ export default function TicketListDetails() {
                 const canUserClose = isCreator && ticket.status === 'Resolved';
                 console.log("canUserClose", canUserClose)
                 return (
-                  <tr key={ticket.id} className="hover:bg-gray-50 cursor-pointer"  
-                  onClick={() => setViewModalTicket(ticket)}>
+                  <tr key={ticket.id} className="hover:bg-gray-50 cursor-pointer"
+                    onClick={() => setViewModalTicket(ticket)}>
                     <td className="px-4 py-3 font-medium">{(currentPage - 1) * limit + index + 1}</td>
                     <td className="px-4 py-3 font-medium">
                       {ticket.ticketNumber || `TKT-${ticket.id}`}
@@ -1172,6 +1479,57 @@ export default function TicketListDetails() {
                 )}
               </div>
             </div>
+            {/* ================= ACTIVITY & REMARKS HISTORY LOGS ================= */}
+            <div className="mt-2 border-t pt-3 sm:col-span-2">
+              <h3 className="mb-2 text-xs font-bold uppercase text-gray-700">
+                Activity & Remarks History
+              </h3>
+
+              {viewModalTicket.activityLogs && viewModalTicket.activityLogs.length > 0 ? (
+                <div className="space-y-2">
+                  {viewModalTicket.activityLogs.map((log) => (
+                    <div
+                      key={log.id}
+                      className="rounded-md border border-gray-200 bg-gray-50 p-2.5 text-xs"
+                    >
+                      <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-semibold text-gray-800">
+                            {log.actor?.employeeName || 'System'}
+                          </span>
+                          <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-medium text-blue-700">
+                            {log.actionRole}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2 text-[11px] text-gray-500">
+                          {log.statusSnapshot && (
+                            <span className="font-medium text-gray-700">
+                              Status: {log.statusSnapshot}
+                            </span>
+                          )}
+                          <span>
+                            {new Date(log.createdAt).toLocaleString([], {
+                              dateStyle: 'short',
+                              timeStyle: 'short',
+                            })}
+                          </span>
+                        </div>
+                      </div>
+
+                      <p className="break-all whitespace-pre-wrap text-gray-700">
+                        {log.remarks}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs italic text-gray-400">
+                  No activity remarks logged yet.
+                </p>
+              )}
+            </div>
+
 
             <div className="mt-4 flex justify-end border-t pt-3">
               <button

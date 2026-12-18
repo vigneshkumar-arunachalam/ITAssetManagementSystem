@@ -28,6 +28,11 @@ module.exports = (sequelize, DataTypes) => {
         foreignKey: 'raisedBy',
         as: 'raisedByEmployee',
       });
+      SLAMaster.hasMany(models.TicketActivityLog, {
+        foreignKey: 'ticketId',
+        as: 'activityLogs',
+      });
+
     }
   }
 

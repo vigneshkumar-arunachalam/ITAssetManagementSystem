@@ -13,7 +13,8 @@ const sequelize = new Sequelize(
     dialectOptions: {
       options: {
         encrypt: false,
-        trustServerCertificate: true
+        trustServerCertificate: true,
+           requestTimeout: 60000,
       }
     },
 
@@ -25,6 +26,6 @@ const sequelize = new Sequelize(
       acquire: 30000,
       idle: 10000
     }
-  }
+  },
 );
 module.exports = sequelize;
