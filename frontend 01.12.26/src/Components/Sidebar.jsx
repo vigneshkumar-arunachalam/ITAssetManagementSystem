@@ -10,6 +10,12 @@ const menuSections = [
     path: '/assetdetails',        // ✅ direct link (no children)
     roles:[1,2,3]
   },
+  {
+    title: 'Asset Dashboard',
+    icon: '⊞',
+    path: '/dashboard',        // ✅ direct link (no children)
+    roles:[1,2,3]
+  },
     {
     title: 'IT Helpdesk',
     icon: '🎧', // You can also use '🛠️' or '💬'
@@ -22,12 +28,7 @@ const menuSections = [
     path: '/ithelpdesk/dashboard',        // ✅ direct link (no children)
      roles:[1,2,3]
   },
-   {
-    title: 'Dashboard',
-    icon: '⊞',
-    path: '/dashboard',        // ✅ direct link (no children)
-    roles:[1,2,3]
-  },
+   
   {
     title: 'Asset Transaction',
     icon: '⇄',

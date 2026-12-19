@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import API_URLS from '../config/api';
 import * as XLSX from 'xlsx';
+import './TicketListDetails.css';
 
 const IT_HEAD_ID = '6480'; // Veeramani Rajendran
 
@@ -129,7 +130,7 @@ export default function TicketListDetails() {
 
   // Pagination states
   const [currentPage, setCurrentPage] = useState(1);
-  const [limit, setLimit] = useState(5);
+  const [limit, setLimit] = useState(10);
   const [totalPages, setTotalPages] = useState(1);
   const [totalRecords, setTotalRecords] = useState(0);
   const [summaryCounts, setSummaryCounts] = useState(
@@ -532,27 +533,23 @@ export default function TicketListDetails() {
   return (
     <div className="min-h-screen bg-gray-50 p-6">
 
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-4 rounded-lg bg-white p-4 shadow-sm">
-        {/* <div>
-          <h1 className="text-xl font-bold text-gray-800">Helpdesk</h1>
-          <p className="text-xs text-gray-500">{totalRecords} tickets</p>
-        </div> */}
-
-        <div>
-          <div className="flex items-center gap-2">
+      <div className="helpdesk-header-card mb-4 rounded-lg bg-white p-4 shadow-sm">
+        <div className="helpdesk-summary">
+          <div className="helpdesk-title-row">
             <h1 className="text-xl font-bold text-gray-800">Helpdesk</h1>
-            <span className="rounded bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">
+            <span className="helpdesk-ticket-count rounded bg-blue-500 px-2 py-0.5 text 
+            font-medium text-gray-100">
               {totalRecords} tickets
             </span>
           </div>
 
           {/* Row 1: Ticket Status Pills */}
-          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text">
-            <span className="font-semibold text-gray-500">Ticket Status:</span>
+          <div className="helpdesk-status-pills mt-1.5 flex flex-wrap items-center gap-1.5">
+            <span className="helpdesk-status-label font-semibold text-green-800">Ticket Status:</span>
             {[
               { label: 'Open', value: 'Open', count: summaryCounts.ticketStatus?.open ?? 0, active: 'bg-blue-600 text-white', idle: 'bg-blue-50 text-blue-700 hover:bg-blue-100' },
-              { label: 'In Progress', value: 'In Progress', count: summaryCounts.ticketStatus?.inProgress ?? 0, active: 'bg-amber-500 text-white', idle: 'bg-amber-50 text-amber-700 hover:bg-amber-100' },
-              { label: 'Resolved', value: 'Resolved', count: summaryCounts.ticketStatus?.resolved ?? 0, active: 'bg-purple-600 text-white', idle: 'bg-purple-50 text-purple-700 hover:bg-purple-100' },
+              { label: 'In Progress', value: 'In Progress', count: summaryCounts.ticketStatus?.inProgress ?? 0, active: 'bg-green-800 text-white', idle: 'bg-amber-50 text-amber-700 hover:bg-amber-100' },
+              { label: 'Resolved', value: 'Resolved', count: summaryCounts.ticketStatus?.resolved ?? 0, active: 'bg-slate-500 text-white', idle: 'bg-purple-50 text-purple-700 hover:bg-purple-100' },
               { label: 'Closed', value: 'Closed', count: summaryCounts.ticketStatus?.closed ?? 0, active: 'bg-gray-700 text-white', idle: 'bg-gray-100 text-gray-700 hover:bg-gray-200' },
               { label: 'Concern', value: 'Concern', count: summaryCounts.ticketStatus?.concern ?? 0, active: 'bg-red-700 text-white', idle: 'bg-red-100 text-red-700 hover:bg-red-200' },
             ].map((pill) => (
@@ -563,7 +560,7 @@ export default function TicketListDetails() {
                   setStatusFilter((prev) => (prev === pill.value ? 'All' : pill.value));
                   setCurrentPage(1);
                 }}
-                className={`rounded-full px-2.5 py-0.5 font-medium transition ${statusFilter === pill.value ? pill.active : pill.idle
+                className={`helpdesk-status-pill rounded-full px-2.5 py-0.5 font-medium transition ${statusFilter === pill.value ? pill.active : pill.idle
                   }`}
               >
                 {pill.label}: {pill.count}
@@ -572,8 +569,8 @@ export default function TicketListDetails() {
           </div>
 
           {/* Row 2: KPI Status Pills */}
-          <div className="mt-1 flex flex-wrap items-center gap-1.5 text">
-            <span className="font-semibold text-gray-500">KPI Status:</span>
+          <div className="helpdesk-status-pills mt-1 flex flex-wrap items-center gap-1.5">
+            <span className="helpdesk-status-label font-semibold text-blue-800">KPI Status:</span>
             {[
               { label: 'Open', value: 'Open', count: summaryCounts.kpiStatus?.open ?? 0, active: 'bg-slate-600 text-white', idle: 'bg-slate-100 text-slate-700 hover:bg-slate-200' },
               { label: 'On Time', value: 'On-time', count: summaryCounts.kpiStatus?.onTime ?? 0, active: 'bg-emerald-600 text-white', idle: 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100' },
@@ -586,7 +583,7 @@ export default function TicketListDetails() {
                   setKpiStatusFilter((prev) => (prev === pill.value ? 'All' : pill.value));
                   setCurrentPage(1);
                 }}
-                className={`rounded-full px-2.5 py-0.5 font-medium transition ${kpiStatusFilter === pill.value ? pill.active : pill.idle
+                className={`helpdesk-status-pill rounded-full px-2.5 py-0.5 font-medium transition ${kpiStatusFilter === pill.value ? pill.active : pill.idle
                   }`}
               >
                 {pill.label}: {pill.count}
@@ -597,169 +594,176 @@ export default function TicketListDetails() {
 
 
 
-        <div className="flex flex-wrap items-center gap-3">
-          {/* My Tickets / All Tickets Tabs (Shown for IT Head & IT Department Staff) */}
-          {(isITHead || isITDept) && (
-            <div className="flex rounded-md border bg-gray-100 p-0.5 text-xs font-medium">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab('my');
-                  setCurrentPage(1);
-                }}
-                className={`rounded px-3 py-1.5 transition ${activeTab === 'my'
-                  ? 'bg-white text-blue-600 shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
-                  }`}
-              >
-                My Tickets
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab('all');
-                  setCurrentPage(1);
-                }}
-                className={`rounded px-3 py-1.5 transition ${activeTab === 'all'
-                  ? 'bg-white text-blue-600 shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
-                  }`}
-              >
-                All Tickets
-              </button>
-            </div>
-          )}
+        <div className="helpdesk-toolbar">
+          <div className="helpdesk-filters">
+            {/* My Tickets / All Tickets Tabs (Shown for IT Head & IT Department Staff) */}
+            {(isITHead || isITDept) && (
+              <div className="helpdesk-ticket-tabs flex rounded-md border bg-gray-100 p-0.5 text-xs font-medium">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('my');
+                    setCurrentPage(1);
+                  }}
+                  className={`rounded px-3 py-1.5 transition ${activeTab === 'my'
+                    ? 'bg-white text-blue-600 shadow-sm'
+                    : 'text-gray-600 hover:text-gray-900'
+                    }`}
+                >
+                  My Tickets
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('all');
+                    setCurrentPage(1);
+                  }}
+                  className={`rounded px-3 py-1.5 transition ${activeTab === 'all'
+                    ? 'bg-white text-blue-600 shadow-sm'
+                    : 'text-gray-600 hover:text-gray-900'
+                    }`}
+                >
+                  All Tickets
+                </button>
+              </div>
+            )}
 
-          <input
-            type="search"
-            aria-label="Search tickets"
-            placeholder="Search tickets..."
-            className="w-64 rounded-md border px-3 py-1.5 text-sm"
-            value={search}
-            onChange={(event) => {
-              setSearch(event.target.value);
-              setCurrentPage(1);
-            }}
-          />
-
-          <select
-            aria-label="Filter by category"
-            className="rounded-md border px-3 py-1.5 text-sm"
-            value={categoryFilter}
-            onChange={(event) => {
-              setCategoryFilter(event.target.value);
-              setCurrentPage(1);
-            }}
-          >
-            <option value="All">All Categories</option>
-            <option value="Hardware">Hardware</option>
-            <option value="Software">Software</option>
-            <option value="General">General</option>
-          </select>
-
-          <select
-            aria-label="Filter by priority"
-            className="rounded-md border px-3 py-1.5 text-sm"
-            value={priorityFilter}
-            onChange={(event) => {
-              setPriorityFilter(event.target.value);
-              setCurrentPage(1);
-            }}
-          >
-            <option value="All">All Priorities</option>
-            <option value="High">High</option>
-            <option value="Medium">Medium</option>
-            <option value="Low">Low</option>
-          </select>
-
-          <select
-            aria-label="Filter by status"
-            className="rounded-md border px-3 py-1.5 text-sm"
-            value={statusFilter}
-            onChange={(event) => {
-              setStatusFilter(event.target.value);
-              setCurrentPage(1);
-            }}
-          >
-            <option value="All">All Statuses</option>
-            {STATUS_OPTIONS.map((status) => (
-              <option key={status} value={status}>
-                {status}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Filter by KPI status"
-            className="rounded-md border px-3 py-1.5 text-sm"
-            value={kpiStatusFilter}
-            onChange={(event) => {
-              setKpiStatusFilter(event.target.value);
-              setCurrentPage(1);
-            }}
-          >
-            <option value="All">All KPI Statuses</option>
-            <option value="Open">Open</option>
-            <option value="On-time">On Time</option>
-            <option value="Delayed">Delayed</option>
-
-          </select>
-          <div className="flex items-center gap-1.5">
             <input
-              type="date"
-              aria-label="From date"
-              title="From Date"
-              className="rounded-md border px-2.5 py-1.5 text-sm text-gray-700"
-              value={fromDate}
-              max={toDate || undefined}
+              type="search"
+              aria-label="Search tickets"
+              placeholder="Search tickets..."
+              className="helpdesk-control helpdesk-search rounded-md border px-3 py-1.5 text-sm"
+              value={search}
               onChange={(event) => {
-                setFromDate(event.target.value);
+                setSearch(event.target.value);
                 setCurrentPage(1);
               }}
             />
-            <span className="text-xs text-gray-400">to</span>
-            <input
-              type="date"
-              aria-label="To date"
-              title="To Date"
-              className="rounded-md border px-2.5 py-1.5 text-sm text-gray-700"
-              value={toDate}
-              min={fromDate || undefined}
+
+            <select
+              aria-label="Filter by category"
+              className="helpdesk-control rounded-md border px-3 py-1.5 text-sm"
+              value={categoryFilter}
               onChange={(event) => {
-                setToDate(event.target.value);
+                setCategoryFilter(event.target.value);
                 setCurrentPage(1);
               }}
-            />
+            >
+              <option value="All">All Categories</option>
+              <option value="Hardware">Hardware</option>
+              <option value="Software">Software</option>
+              <option value="General">General</option>
+            </select>
+
+            <select
+              aria-label="Filter by priority"
+              className="helpdesk-control rounded-md border px-3 py-1.5 text-sm"
+              value={priorityFilter}
+              onChange={(event) => {
+                setPriorityFilter(event.target.value);
+                setCurrentPage(1);
+              }}
+            >
+              <option value="All">All Priorities</option>
+              <option value="High">High</option>
+              <option value="Medium">Medium</option>
+              <option value="Low">Low</option>
+            </select>
+
+            <select
+              aria-label="Filter by status"
+              className="helpdesk-control rounded-md border px-3 py-1.5 text-sm"
+              value={statusFilter}
+              onChange={(event) => {
+                setStatusFilter(event.target.value);
+                setCurrentPage(1);
+              }}
+            >
+              <option value="All">All Statuses</option>
+              {STATUS_OPTIONS.map((status) => (
+                <option key={status} value={status}>
+                  {status}
+                </option>
+              ))}
+            </select>
+            <select
+              aria-label="Filter by KPI status"
+              className="helpdesk-control rounded-md border px-3 py-1.5 text-sm"
+              value={kpiStatusFilter}
+              onChange={(event) => {
+                setKpiStatusFilter(event.target.value);
+                setCurrentPage(1);
+              }}
+            >
+              <option value="All">All KPI Statuses</option>
+              <option value="Open">Open</option>
+              <option value="On-time">On Time</option>
+              <option value="Delayed">Delayed</option>
+
+            </select>
           </div>
 
+          <div className="helpdesk-toolbar-footer">
+            <div className="helpdesk-date-range flex items-center gap-1.5">
+              <input
+                type="date"
+                aria-label="From date"
+                title="From Date"
+                className="helpdesk-control rounded-md border px-2.5 py-1.5 text-sm text-gray-700"
+                value={fromDate}
+                max={toDate || undefined}
+                onChange={(event) => {
+                  setFromDate(event.target.value);
+                  setCurrentPage(1);
+                }}
+              />
+              <span className="text-xs text-gray-400">to</span>
+              <input
+                type="date"
+                aria-label="To date"
+                title="To Date"
+                className="helpdesk-control rounded-md border px-2.5 py-1.5 text-sm text-gray-700"
+                value={toDate}
+                min={fromDate || undefined}
+                onChange={(event) => {
+                  setToDate(event.target.value);
+                  setCurrentPage(1);
+                }}
+              />
+            </div>
 
-          <button
-            type="button" style={{ cursor: 'pointer' }} title='DOWNLOAD'
-            onClick={handleExportExcel}
-            className="flex items-center gap-1.5 rounded-md border border-emerald-600 bg-emerald-50 px-3 py-1.5 text-sm font-medium text-emerald-700 hover:bg-emerald-100"
-          >
-            <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
-            </svg>
-            DOWNLOAD EXCEL
-          </button>
-          {hasActiveFilters && (
-            <button
-              type="button" style={{ cursor: 'pointer' }} title='CLEAR FILTER'
-              onClick={handleResetFilters}
-              className="rounded-md border border-gray-300 bg-gray-100 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-200"
-            >
-              X CLEAR FILTER
-            </button>
-          )}
+
+            <div className="helpdesk-actions">
+              <button
+                type="button" style={{ cursor: 'pointer' }} title='DOWNLOAD'
+                onClick={handleExportExcel}
+                className="helpdesk-action-button helpdesk-download-button flex items-center gap-1.5"
+              >
+                <svg className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5m0 0l5-5m-5 5V3" />
+                </svg>
+                REPORT
+              </button>
+              {hasActiveFilters && (
+                <button
+                  type="button" style={{ cursor: 'pointer' , backgroundColor:'red'}} title='CLEAR FILTER'
+                  onClick={handleResetFilters}
+                  className="helpdesk-action-button helpdesk-add-ticket"
+                >
+                  X CLEAR FILTER
+                </button>
+              )}
 
 
-          <button
-            type="button" title='ADD TICKET' style={{ cursor: 'pointer' }}
-            onClick={() => navigate('/ithelpdesk/new')}
-            className="rounded-md bg-blue-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-blue-700"
-          >
-            + ADD TICKET
-          </button>
+              <button
+                type="button" title='ADD TICKET' style={{ cursor: 'pointer' }}
+                onClick={() => navigate('/ithelpdesk/new')}
+                className="helpdesk-action-button helpdesk-add-ticket"
+              >
+                + ADD TICKET
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -777,6 +781,8 @@ export default function TicketListDetails() {
               {/* <th className="px-4 py-3">Location</th> */}
               <th className="px-4 py-3">Remark / Requirement</th>
               <th className="px-4 py-3">IT Priority</th>
+              <th className="px-4 py-3">Ticket Created Date</th>
+
               <th className="px-4 py-3">IT Closing</th>
               <th className="px-4 py-3">Status</th>
               <th className="px-4 py-3">KPI Status</th>
@@ -836,6 +842,8 @@ export default function TicketListDetails() {
                     {/* <td className="px-4 py-3">{ticket.location?.locationName || ticket.locationId || '-'}</td> */}
                     <td className="px-4 py-3">{ticket.remark || ticket.otherIssueDescription || ticket.generalRequirement || '-'}</td>
                     <td className="px-4 py-3">{getPriorityBadge(ticket.ITPriorityId)}</td>
+                    <td className="px-4 py-3">{formatDate(ticket.createdAt)}</td>
+
                     <td className="px-4 py-3">{formatDate(ticket.ITClosingDate)}</td>
                     <td className="px-4 py-3">{getStatusBadge(ticket.status)}</td>
                     <td className="px-4 py-3">{getKPIBadge(ticket.KPIStatus)}</td>

@@ -9,7 +9,7 @@ const {
   TicketActivityLog,
 } = require('../models');
 
-const { Op } = require('sequelize');
+const { Op,Sequelize  } = require('sequelize');
 
 // Helper: converts empty string "" to null
 const toNullableInt = (val) => (val === '' || val === null || val === undefined ? null : Number(val));
@@ -128,12 +128,14 @@ exports.getAllSLAMasters = async (req, res) => {
     }
 
     // 4c. Created Date Range filter (Timezone-safe DATE comparison)
+    
+    // 4c. Created Date Range filter (Timezone-safe DATE comparison)
     if (fromDate || toDate) {
       const dateConditions = [];
       if (fromDate) {
         dateConditions.push(
           Sequelize.where(
-            Sequelize.fn('CAST', Sequelize.col('SLAMaster.createdAt'), Sequelize.literal('DATE')),
+            Sequelize.cast(Sequelize.col('SLAMaster.createdAt'), 'DATE'),
             { [Op.gte]: fromDate }
           )
         );
@@ -141,7 +143,7 @@ exports.getAllSLAMasters = async (req, res) => {
       if (toDate) {
         dateConditions.push(
           Sequelize.where(
-            Sequelize.fn('CAST', Sequelize.col('SLAMaster.createdAt'), Sequelize.literal('DATE')),
+            Sequelize.cast(Sequelize.col('SLAMaster.createdAt'), 'DATE'),
             { [Op.lte]: toDate }
           )
         );
