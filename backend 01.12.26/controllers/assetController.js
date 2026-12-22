@@ -1229,3 +1229,329 @@ exports.bulkUploadAssets = async (req, res) => {
         res.status(500).json({ success: false, message: 'Error processing file' });
     }
 };
+
+// ============================================
+// Asset Report Download All Column
+// ============================================
+
+exports.getAssetsReportAllpreviousworking = async (req, res) => {
+    try {
+        const page = Math.max(parseInt(req.query.page, 10) || 1, 1);
+        const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 10, 1), 100);
+        const {
+            search = '',
+            status,
+            location,
+            department,
+            assetType,
+            showInactive = 'false',
+            isExport = 'false'
+        } = req.query;
+
+        // Ultra-fast NOLOCK SQL query for full Excel Report (bypasses pagination limit & locks)
+        if (isExport === 'true') {
+            const assetTable = AssetMaster.getTableName();
+            const locTable = LocationMaster.getTableName();
+            const deptTable = DepartmentMaster.getTableName();
+            const statusTable = AssetstatusMaster.getTableName();
+            const condTable = AssetconditionMaster.getTableName();
+            const warrantyTable = WarrantystatusMaster.getTableName();
+            const empTable = EmployeeMaster.getTableName();
+            const typeTable = AssetType.getTableName();
+            const vendorTable = VendorMaster.getTableName();
+
+            const conditions = [];
+            const replacements = {};
+
+            if (showInactive !== 'true') {
+                conditions.push('a.isActive = 1');
+            }
+            if (status) {
+                conditions.push('a.assetstatusId = :status');
+                replacements.status = Number(status);
+            }
+            if (location) {
+                conditions.push('a.locationId = :location');
+                replacements.location = Number(location);
+            }
+            if (department) {
+                conditions.push('a.departmentId = :department');
+                replacements.department = Number(department);
+            }
+            if (assetType) {
+                conditions.push('a.assetTypeID = :assetType');
+                replacements.assetType = Number(assetType);
+            }
+            if (search && search.trim() !== '') {
+                conditions.push(`(
+                    a.assetID LIKE :term OR
+                    a.brand LIKE :term OR
+                    a.model LIKE :term OR
+                    a.serialNumber LIKE :term OR
+                    t.assetTypeName LIKE :term OR
+                    loc.locationName LIKE :term OR
+                    dept.deptName LIKE :term OR
+                    emp.employeeName LIKE :term
+                )`);
+                replacements.term = `%${search.trim()}%`;
+            }
+
+            const whereSql = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+
+            const exportRows = await AssetMaster.sequelize.query(
+                `
+                SELECT
+                    a.*,
+                    t.assetTypeName AS [assetType.assetTypeName],
+                    loc.locationName AS [location.locationName],
+                    dept.deptName AS [department.deptName],
+                    st.assetstatusName AS [assetStatus.assetstatusName],
+                    cd.assetconditionName AS [assetCondition.assetconditionName],
+                    ws.warrantystatusName AS [warrantyStatus.warrantystatusName],
+                    emp.employeeName AS [assignedEmployee.employeeName],
+                    v.vendorName AS [vendor.vendorName]
+                FROM [${assetTable}] a WITH (NOLOCK)
+                LEFT JOIN [${typeTable}] t WITH (NOLOCK) ON a.assetTypeID = t.id
+                LEFT JOIN [${locTable}] loc WITH (NOLOCK) ON a.locationId = loc.id
+                LEFT JOIN [${deptTable}] dept WITH (NOLOCK) ON a.departmentId = dept.id
+                LEFT JOIN [${statusTable}] st WITH (NOLOCK) ON a.assetstatusId = st.id
+                LEFT JOIN [${condTable}] cd WITH (NOLOCK) ON a.assetconditionId = cd.id
+                LEFT JOIN [${warrantyTable}] ws WITH (NOLOCK) ON a.warrantystatusid = ws.id
+                LEFT JOIN [${empTable}] emp WITH (NOLOCK) ON a.employeecode = emp.employeeCode
+                LEFT JOIN [${vendorTable}] v WITH (NOLOCK) ON a.vendorId = v.id
+                ${whereSql}
+                ORDER BY a.id DESC
+                `,
+                {
+                    replacements,
+                    type: AssetMaster.sequelize.QueryTypes.SELECT,
+                    nest: true
+                }
+            );
+
+            return res.json({
+                success: true,
+                data: exportRows
+            });
+        }
+
+        const whereClause = {};
+
+        // ✅ Default: hide scrapped/written-off assets
+        if (showInactive !== 'true') {
+            whereClause.isActive = true;
+        }
+
+        // Search filter
+        if (search) {
+            whereClause[Op.or] = [
+                { assetID: { [Op.like]: `%${search}%` } },
+                { brand: { [Op.like]: `%${search}%` } },
+                { model: { [Op.like]: `%${search}%` } },
+                { serialNumber: { [Op.like]: `%${search}%` } },
+                { '$assetType.assetTypeName$': { [Op.like]: `%${search}%` } },
+                { '$location.locationName$': { [Op.like]: `%${search}%` } },
+                { '$department.deptName$': { [Op.like]: `%${search}%` } }
+            ];
+        }
+
+        // Status filter
+        if (status) {
+            whereClause.assetstatusId = status;
+        }
+
+        // Location filter
+        if (location) {
+            whereClause.locationId = location;
+        }
+
+        // Department filter
+        if (department) {
+            whereClause.departmentId = department;
+        }
+
+        if (assetType) {
+            whereClause.assetTypeID = assetType;
+        }
+
+        const { count, rows } = await AssetMaster.findAndCountAll({
+            where: whereClause,
+            include: [
+                { model: LocationMaster, as: 'location' },
+                { model: DepartmentMaster, as: 'department' },
+                { model: AssetstatusMaster, as: 'assetStatus' },
+                { model: AssetconditionMaster, as: 'assetCondition' },
+                { model: WarrantystatusMaster, as: 'warrantyStatus' },
+                { model: EmployeeMaster, as: 'assignedEmployee' },
+                { model: AssetType, as: 'assetType' },
+                { model: VendorMaster, as: 'vendor' }
+            ],
+            limit,
+            offset: (page - 1) * limit,
+            order: [['id', 'DESC']]
+        });
+
+        res.json({
+            success: true,
+            data: rows,
+            pagination: {
+                total: count,
+                page,
+                limit,
+                totalPages: Math.ceil(count / limit)
+            }
+        });
+    } catch (error) {
+        console.error('Error in getAllAssets:', error);
+        res.status(500).json({
+            success: false,
+            message: 'Error fetching assets',
+            error: error.message
+        });
+    }
+};
+
+// ============================================
+// Asset Report Download All Column
+// ============================================
+
+exports.getAssetsReportAll = async (req, res) => {
+    try {
+        const {
+            search = '',
+            status,
+            location,
+            department,
+            assetType,
+            showInactive = 'false'
+        } = req.query;
+
+        const assetTable = AssetMaster.getTableName();
+        const locTable = LocationMaster.getTableName();
+        const deptTable = DepartmentMaster.getTableName();
+        const statusTable = AssetstatusMaster.getTableName();
+        const condTable = AssetconditionMaster.getTableName();
+        const warrantyTable = WarrantystatusMaster.getTableName();
+        const empTable = EmployeeMaster.getTableName();
+        const typeTable = AssetType.getTableName();
+        const vendorTable = VendorMaster.getTableName();
+
+        const conditions = [];
+        const replacements = {};
+
+        if (showInactive !== 'true') {
+            conditions.push('isActive = 1');
+        }
+        if (status) {
+            conditions.push('assetstatusId = :status');
+            replacements.status = Number(status);
+        }
+        if (location) {
+            conditions.push('locationId = :location');
+            replacements.location = Number(location);
+        }
+        if (department) {
+            conditions.push('departmentId = :department');
+            replacements.department = Number(department);
+        }
+        if (assetType) {
+            conditions.push('assetTypeID = :assetType');
+            replacements.assetType = Number(assetType);
+        }
+
+        const whereSql = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : '';
+        const qOpts = { type: AssetMaster.sequelize.QueryTypes.SELECT };
+
+        // Run all 9 simple single-table NOLOCK reads in parallel (zero SQL join overhead)
+        const [
+            assets,
+            types,
+            locations,
+            departments,
+            statuses,
+            conditionsList,
+            warranties,
+            employees,
+            vendors
+        ] = await Promise.all([
+            AssetMaster.sequelize.query(
+                `SELECT * FROM [${assetTable}] WITH (NOLOCK) ${whereSql} ORDER BY id DESC`,
+                { replacements, ...qOpts }
+            ),
+            AssetMaster.sequelize.query(`SELECT id, assetTypeName FROM [${typeTable}] WITH (NOLOCK)`, qOpts),
+            AssetMaster.sequelize.query(`SELECT id, locationName FROM [${locTable}] WITH (NOLOCK)`, qOpts),
+            AssetMaster.sequelize.query(`SELECT id, deptName FROM [${deptTable}] WITH (NOLOCK)`, qOpts),
+            AssetMaster.sequelize.query(`SELECT id, assetstatusName FROM [${statusTable}] WITH (NOLOCK)`, qOpts),
+            AssetMaster.sequelize.query(`SELECT id, assetconditionName FROM [${condTable}] WITH (NOLOCK)`, qOpts),
+            AssetMaster.sequelize.query(`SELECT id, warrantystatusName FROM [${warrantyTable}] WITH (NOLOCK)`, qOpts),
+            AssetMaster.sequelize.query(`SELECT employeeCode, employeeName FROM [${empTable}] WITH (NOLOCK)`, qOpts),
+            AssetMaster.sequelize.query(`SELECT id, vendorName FROM [${vendorTable}] WITH (NOLOCK)`, qOpts),
+        ]);
+
+        // Build O(1) lookup maps in memory
+        const typeMap = new Map(types.map((r) => [r.id, r.assetTypeName]));
+        const locMap = new Map(locations.map((r) => [r.id, r.locationName]));
+        const deptMap = new Map(departments.map((r) => [r.id, r.deptName]));
+        const statusMap = new Map(statuses.map((r) => [r.id, r.assetstatusName]));
+        const condMap = new Map(conditionsList.map((r) => [r.id, r.assetconditionName]));
+        const warrantyMap = new Map(warranties.map((r) => [r.id, r.warrantystatusName]));
+        const empMap = new Map(
+            employees
+                .filter((r) => r.employeeCode)
+                .map((r) => [String(r.employeeCode).trim(), r.employeeName])
+        );
+        const vendorMap = new Map(vendors.map((r) => [r.id, r.vendorName]));
+
+        // Hydrate nested master names & apply text search in memory
+        const term = search && search.trim() !== '' ? search.trim().toLowerCase() : '';
+
+        const exportRows = assets
+            .map((a) => {
+                const assetTypeName = typeMap.get(a.assetTypeID) || null;
+                const locationName = locMap.get(a.locationId) || null;
+                const deptName = deptMap.get(a.departmentId) || null;
+                const assetstatusName = statusMap.get(a.assetstatusId) || null;
+                const assetconditionName = condMap.get(a.assetconditionId) || null;
+                const warrantystatusName = warrantyMap.get(a.warrantystatusid) || null;
+                const employeeName = a.employeecode ? empMap.get(String(a.employeecode).trim()) || null : null;
+                const vendorName = vendorMap.get(a.vendorId) || null;
+
+                return {
+                    ...a,
+                    assetType: { assetTypeName },
+                    location: { locationName },
+                    department: { deptName },
+                    assetStatus: { assetstatusName },
+                    assetCondition: { assetconditionName },
+                    warrantyStatus: { warrantystatusName },
+                    assignedEmployee: { employeeName },
+                    vendor: { vendorName },
+                };
+            })
+            .filter((row) => {
+                if (!term) return true;
+                return [
+                    row.assetID,
+                    row.brand,
+                    row.model,
+                    row.serialNumber,
+                    row.assetType?.assetTypeName,
+                    row.location?.locationName,
+                    row.department?.deptName,
+                    row.assignedEmployee?.employeeName,
+                ].some((val) => val && String(val).toLowerCase().includes(term));
+            });
+
+        return res.json({
+            success: true,
+            data: exportRows
+        });
+    } catch (error) {
+        console.error('Error in getAssetsReportAll:', error);
+        return res.status(500).json({
+            success: false,
+            message: 'Error fetching assets',
+            error: error.message
+        });
+    }
+};

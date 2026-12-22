@@ -15,6 +15,9 @@ router.get('/', assetController.getAllAssets);
 router.get('/dashboard/lookups', dashboardController.getDashboardLookups);
 router.get('/dashboard/metrics', dashboardController.getDashboardData);
 
+// get - download all asset reports
+router.get('/getAssetsReportAll', assetController.getAssetsReportAll);
+
 // Get all assets (unpaginated)
 router.get('/all', assetController.getAllAssetsUnpaginated);
 
@@ -71,6 +74,8 @@ router.delete('/:id', assetController.deleteAsset);
 
 // csv asset master update
 router.post('/bulk-upload', upload.single('file'), assetController.bulkUploadAssets);
+
+
 
 
 

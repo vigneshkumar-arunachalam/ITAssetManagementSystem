@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAssets } from '../context/AssetContext';
 import axios from 'axios';               // ✅ ADD THIS
 import API_URLS from '../config/api';    // ✅ ADD THIS
+import * as XLSX from 'xlsx';
 
 export default function AssetDetailsPage() {
   const {
@@ -257,6 +258,132 @@ export default function AssetDetailsPage() {
       setCurrentPage(newPage);
     }
   };
+  // report download
+
+  const formatAssetDate = (val) => {
+    if (!val) return '-';
+    const d = new Date(val);
+    return Number.isNaN(d.getTime()) ? String(val).slice(0, 10) : d.toISOString().slice(0, 10);
+  };
+
+  const ASSET_EXPORT_COLUMNS = [
+    { key: 'sno', label: 'S.No', defaultSelected: true, getValue: (_, idx) => idx + 1 },
+    { key: 'assetID', label: 'Asset ID', defaultSelected: true, getValue: (a) => a.assetID || '-' },
+    { key: 'assetType', label: 'Asset Type', defaultSelected: true, getValue: (a) => a.assetType?.assetTypeName || '-' },
+    { key: 'brand', label: 'Brand', defaultSelected: true, getValue: (a) => a.brand || '-' },
+    { key: 'model', label: 'Model', defaultSelected: true, getValue: (a) => a.model || '-' },
+    { key: 'serialNumber', label: 'Serial Number', defaultSelected: true, getValue: (a) => a.serialNumber || '-' },
+    { key: 'assetDescription', label: 'Description', defaultSelected: true, getValue: (a) => a.assetDescription || '-' },
+    { key: 'status', label: 'Status', defaultSelected: true, getValue: (a) => a.assetStatus?.assetstatusName || '-' },
+    { key: 'condition', label: 'Condition', defaultSelected: true, getValue: (a) => a.assetCondition?.assetconditionName || '-' },
+    { key: 'usageType', label: 'Usage Type', defaultSelected: true, getValue: (a) => a.usageType || '-' },
+    { key: 'usageTypeDescription', label: 'Usage Type Description', defaultSelected: true, getValue: (a) => a.usageTypeDescription || '-' },
+    { key: 'employeecode', label: 'Employee Code', defaultSelected: true, getValue: (a) => a.employeecode || '-' },
+    { key: 'assignedEmployee', label: 'Assigned Employee', defaultSelected: true, getValue: (a) => a.assignedEmployee?.employeeName || '-' },
+    { key: 'location', label: 'Location', defaultSelected: true, getValue: (a) => a.location?.locationName || '-' },
+    { key: 'department', label: 'Department', defaultSelected: true, getValue: (a) => a.department?.deptName || '-' },
+    { key: 'vendor', label: 'Vendor', defaultSelected: true, getValue: (a) => a.vendor?.vendorName || '-' },
+    { key: 'PONumber', label: 'PO Number', defaultSelected: true, getValue: (a) => a.PONumber || '-' },
+    { key: 'assetPurchaseDate', label: 'Purchase Date', defaultSelected: true, getValue: (a) => formatAssetDate(a.assetPurchaseDate) },
+    { key: 'assetInstallationDate', label: 'Installation Date', defaultSelected: true, getValue: (a) => formatAssetDate(a.assetInstallationDate) },
+    { key: 'assetInstalledBy', label: 'Installed By', defaultSelected: true, getValue: (a) => a.assetInstalledBy || '-' },
+    { key: 'warrantystartdate', label: 'Warranty Start Date', defaultSelected: true, getValue: (a) => formatAssetDate(a.warrantystartdate) },
+    { key: 'warrantyenddate', label: 'Warranty End Date', defaultSelected: true, getValue: (a) => formatAssetDate(a.warrantyenddate) },
+    { key: 'warrantyStatus', label: 'Warranty Status', defaultSelected: true, getValue: (a) => a.warrantyStatus?.warrantystatusName || '-' },
+    { key: 'unitprice', label: 'Unit Price', defaultSelected: true, getValue: (a) => a.unitprice ?? 0 },
+    { key: 'GSTvalue', label: 'GST Value', defaultSelected: true, getValue: (a) => a.GSTvalue ?? 0 },
+    { key: 'totalcost', label: 'Total Cost', defaultSelected: true, getValue: (a) => a.totalcost ?? 0 },
+    { key: 'assetage', label: 'Asset Age', defaultSelected: true, getValue: (a) => a.assetage ?? '-' },
+    { key: 'processor', label: 'Processor', defaultSelected: true, getValue: (a) => a.processor || '-' },
+    { key: 'RAM', label: 'RAM', defaultSelected: true, getValue: (a) => a.RAM || '-' },
+    { key: 'HDD', label: 'HDD', defaultSelected: true, getValue: (a) => a.HDD || '-' },
+    { key: 'storage', label: 'Storage', defaultSelected: true, getValue: (a) => a.storage || '-' },
+    { key: 'Monitor', label: 'Monitor', defaultSelected: true, getValue: (a) => a.Monitor ?? '-' },
+    { key: 'OS', label: 'OS', defaultSelected: true, getValue: (a) => a.OS || '-' },
+    { key: 'remarks', label: 'Remarks', defaultSelected: true, getValue: (a) => a.remarks || '-' },
+    { key: 'isActive', label: 'Active', defaultSelected: true, getValue: (a) => (a.isActive ? 'Yes' : 'No') },
+    { key: 'createdAt', label: 'Created Date', defaultSelected: true, getValue: (a) => formatAssetDate(a.createdAt) },
+  ];
+
+  const [isExporting, setIsExporting] = useState(false);
+
+  const handleExportAssets = async () => {
+    if (isExporting) return;
+    setIsExporting(true);
+
+    try {
+      const response = await axios.get(API_URLS.getAssetReports, {
+        params: {
+          isExport: 'true',
+          search: undefined,
+          status: undefined,
+          location: locationFilter || undefined,
+          department: departmentFilter || undefined,
+          assetType: assetTypeFilter || undefined,
+          showInactive: showInactive ? 'true' : 'false',
+        },
+      });
+
+      const allAssets = response.data?.data ?? [];
+      if (!Array.isArray(allAssets) || allAssets.length === 0) {
+        alert('No assets found to export.');
+        return;
+      }
+
+      const activeCols = ASSET_EXPORT_COLUMNS.filter((c) => c.defaultSelected !== false);
+
+      const assetRows = allAssets.map((asset, idx) => {
+        const row = {};
+        activeCols.forEach((col) => {
+          row[col.label] = col.getValue(asset, idx);
+        });
+        return row;
+      });
+
+      const countBy = (keyFn) => {
+        const map = {};
+        allAssets.forEach((item) => {
+          const k = keyFn(item) || 'Unspecified';
+          map[k] = (map[k] || 0) + 1;
+        });
+        return Object.entries(map).map(([Metric, Count]) => ({ Metric, Count }));
+      };
+
+      const summaryRows = [
+        { Group: 'OVERALL', Metric: 'Total Exported Assets', Count: allAssets.length },
+        { Group: '', Metric: '', Count: '' },
+        ...countBy((a) => a.assetType?.assetTypeName).map((r) => ({ Group: 'By Asset Type', ...r })),
+        { Group: '', Metric: '', Count: '' },
+        ...countBy((a) => a.assetStatus?.assetstatusName).map((r) => ({ Group: 'By Status', ...r })),
+        { Group: '', Metric: '', Count: '' },
+        ...countBy((a) => a.location?.locationName).map((r) => ({ Group: 'By Location', ...r })),
+      ];
+
+      const workbook = XLSX.utils.book_new();
+      const assetSheet = XLSX.utils.json_to_sheet(assetRows);
+
+      assetSheet['!cols'] = activeCols.map((col) => {
+        const maxLen = assetRows.reduce((max, r) => {
+          const len = String(r[col.label] ?? '').length;
+          return len > max ? len : max;
+        }, col.label.length);
+        return { wch: Math.min(Math.max(maxLen + 3, 10), 40) };
+      });
+
+      const summarySheet = XLSX.utils.json_to_sheet(summaryRows);
+      summarySheet['!cols'] = [{ wch: 20 }, { wch: 28 }, { wch: 12 }];
+
+      XLSX.utils.book_append_sheet(workbook, assetSheet, 'Assets');
+      XLSX.utils.book_append_sheet(workbook, summarySheet, 'Summary');
+
+      XLSX.writeFile(workbook, `Asset_Master_Report_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    } catch (err) {
+      console.error('Asset export failed:', err);
+      alert('Failed to export Asset Master report.');
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   if (loading && inventory.length === 0) {
     return (
@@ -351,7 +478,7 @@ export default function AssetDetailsPage() {
               onChange={(e) => {
                 setLoading(true);
                 setShowInactive(e.target.checked);
-              setCurrentPage(1);
+                setCurrentPage(1);
               }}
             />
             Show Inactive (Scrap)
@@ -427,11 +554,6 @@ export default function AssetDetailsPage() {
           >
             In-use
           </button>
-        </div>
-
-        <div className="list-table-header" style={styles.tableHeader}>
-          <h2 style={styles.sectionTitle}>Asset List</h2>
-
           <div style={{ display: 'flex', gap: '10px' }}>
             {/* ✅ Hidden File Input */}
             <input
@@ -442,19 +564,41 @@ export default function AssetDetailsPage() {
               onChange={handleFileUpload}
             />
 
-            {/* ✅ Upload Button */}
+            {/* ✅ Upload Button
             <label htmlFor="csv-upload" style={styles.uploadButton}>
               {isUploading ? 'Uploading...' : '📁 Upload CSV'}
-            </label>
+            </label> */}
+
+
 
             {/* Existing Add Button */}
             <button style={styles.addButton} onClick={() => navigate('/assetdetails/add')}>
               + Add Asset
             </button>
+
+            <button
+
+              style={{
+                backgroundColor: '#11558c',
+                color: '#ffffff',
+                padding: '10px 18px',
+                borderRadius: '10px',
+                border: 'none',
+                cursor: 'pointer',
+              }}
+              disabled={isExporting}
+              onClick={handleExportAssets}
+            >
+              <i className="bi bi-download"></i>{' '}
+              <span>{isExporting ? 'Exporting...' : 'Report'}</span>
+            </button>
+
+
+
           </div>
-
-
         </div>
+
+
 
         <div className="list-table-wrapper" style={styles.tableWrapper}>
           <table className="benchmark-table" style={styles.table}>
@@ -502,11 +646,11 @@ export default function AssetDetailsPage() {
                   <td>{asset.brand || 'N/A'}</td>
                   <td>{asset.model || 'N/A'}</td>
                   <td style={{
-        whiteSpace: 'nowrap',
-        overflow: 'hidden',
-        textOverflow: 'ellipsis', 
-        maxWidth: '200px'
-      }}>{asset.serialNumber || 'N/A'}</td>
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    maxWidth: '200px'
+                  }}>{asset.serialNumber || 'N/A'}</td>
                   <td style={{
                     whiteSpace: 'nowrap',
                     overflow: 'hidden',
@@ -539,11 +683,11 @@ export default function AssetDetailsPage() {
 
                   <td>{asset.assetCondition?.assetconditionName || 'N/A'}</td>
                   <td style={{
-        whiteSpace: 'nowrap',
-        overflow: 'hidden',
-        textOverflow: 'ellipsis', 
-        maxWidth: '200px'
-      }}>{asset.assignedEmployee?.employeeName || 'Unassigned'}</td>
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                    maxWidth: '200px'
+                  }}>{asset.assignedEmployee?.employeeName || 'Unassigned'}</td>
                   <td style={styles.actions}>
                     <button
                       title="Edit asset"
@@ -730,7 +874,16 @@ const styles = {
     color: '#0f172a',
   },
   addButton: {
-    backgroundColor: '#2563eb',
+    // backgroundColor: '#2563eb',
+     backgroundColor: '#4a5565', 
+    color: '#fff',
+    padding: '10px 18px',
+    borderRadius: '10px',
+    border: 'none',
+    cursor: 'pointer',
+  },
+  downloadButton: {
+    backgroundColor: '#068344',
     color: '#fff',
     padding: '10px 18px',
     borderRadius: '10px',
@@ -876,6 +1029,7 @@ const styles = {
     alignItems: 'center',
     gap: '6px'
   },
+
 };
 
 // Add animation keyframes

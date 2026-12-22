@@ -552,6 +552,8 @@ export default function TicketListDetails() {
               { label: 'Resolved', value: 'Resolved', count: summaryCounts.ticketStatus?.resolved ?? 0, active: 'bg-slate-500 text-white', idle: 'bg-purple-50 text-purple-700 hover:bg-purple-100' },
               { label: 'Closed', value: 'Closed', count: summaryCounts.ticketStatus?.closed ?? 0, active: 'bg-gray-700 text-white', idle: 'bg-gray-100 text-gray-700 hover:bg-gray-200' },
               { label: 'Concern', value: 'Concern', count: summaryCounts.ticketStatus?.concern ?? 0, active: 'bg-red-700 text-white', idle: 'bg-red-100 text-red-700 hover:bg-red-200' },
+           //   { label: 'Concern', value: 'Concern', count: summaryCounts.ticketStatus?.concern ?? 0, active: 'bg-rose-600 text-white', idle: 'bg-rose-50 text-rose-700 hover:bg-rose-100' },
+
             ].map((pill) => (
               <button
                 key={pill.value}
@@ -746,7 +748,7 @@ export default function TicketListDetails() {
               </button>
               {hasActiveFilters && (
                 <button
-                  type="button" style={{ cursor: 'pointer' , backgroundColor:'red'}} title='CLEAR FILTER'
+                  type="button" style={{ cursor: 'pointer', backgroundColor: 'red' }} title='CLEAR FILTER'
                   onClick={handleResetFilters}
                   className="helpdesk-action-button helpdesk-add-ticket"
                 >

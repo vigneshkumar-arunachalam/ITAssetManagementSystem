@@ -15,16 +15,18 @@ const sequelize = new Sequelize(
         encrypt: false,
         trustServerCertificate: true,
            requestTimeout: 60000,
+            connectTimeout: 30000,
       }
     },
 
     logging: false,
 
     pool: {
-      max: 5,
+      max: 10,
       min: 0,
       acquire: 30000,
-      idle: 10000
+      idle: 10000,
+       evict: 1000,
     }
   },
 );

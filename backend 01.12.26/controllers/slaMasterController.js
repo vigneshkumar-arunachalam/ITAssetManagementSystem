@@ -120,6 +120,8 @@ exports.getAllSLAMasters = async (req, res) => {
     // 4. Status filter (Open, In Progress, Resolved, Closed)
     if (status) {
       whereClause.status = status;
+    }else if(isExport!=='true'){
+      whereClause.status={ [Op.ne]: 'Closed' };
     }
 
     // 4b. KPI Status filter (Open, On-time, Delayed)

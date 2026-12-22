@@ -26,6 +26,7 @@ export const API_URLS = {
     assetNextNumber: `${API_BASE_URL}/assets/next-number`,  // ✅ Add
     dashboardLookups: `${API_BASE_URL}/assets/dashboard/lookups`,
     dashboardMetrics: `${API_BASE_URL}/assets/dashboard/metrics`,
+    getAssetReports: `${API_BASE_URL}/assets/getAssetsReportAll`, // download excel report
 
     assetTransfers: `${API_BASE_URL}/asset-transfers`,
 
@@ -52,6 +53,11 @@ export const API_URLS = {
         getITResourceAll: `${API_BASE_URL}/it-resources`,  // ✅ ADD
 
  getSLADashboard: `${API_BASE_URL}/sla-dashboard`,
+
+
+
+ 
+
 
 
 
