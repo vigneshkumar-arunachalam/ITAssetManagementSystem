@@ -114,7 +114,7 @@ function MainLayout() {
             <span aria-hidden="true">☰</span>
           </button>
           <div className="app-header-title">
-            Chakradhara Aerospace and Cargo Private Limited - <span className="ldDivision" style={{ color: '#120e0d' }}>Logistics Division</span>-<span className="pjctTitle" style={{ color: 'green' }}>Asset Management System</span> 
+            Chakradhara Aerospace and Cargo Private Limited - <span className="ldDivision" style={{ color: '#120e0d' }}>LD</span>-<span className="pjctTitle" style={{ color: 'green' }}>Asset Management System & Helpdesk</span> 
           </div>
           <div
             className="header-profile"

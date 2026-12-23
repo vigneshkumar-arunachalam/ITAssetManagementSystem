@@ -1,0 +1,25 @@
+◇ injected env (6) from .env // tip: ⌘ custom filepath { path: '/custom/path/.env' }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+◇ injected env (0) from .env // tip: ⌘ suppress logs { quiet: true }
+✅ Database Connected
+📦 Models loaded: [
+  'AssetconditionMaster',
+  'AssetMaster',
+  'AssetstatusMaster',
+  'AssetTransfer',
+  'AssetType',
+  'DepartmentMaster',
+  'DesignationMaster',
+  'EmployeeMaster',
+  'LocationMaster',
+  'SpareDetailsMaster',
+  'VendorMaster',
+  'WarrantystatusMaster'
+]
+🚀 Server Running : http://localhost:\\.\pipe\2eedea7d-e257-4433-b159-281d8bb2b92f
+   Transfer endpoint: POST http://localhost:\\.\pipe\2eedea7d-e257-4433-b159-281d8bb2b92f/api/asset-transfers
+➡️  GET /api
+❌ 404 Not Found: GET /api
+➡️  GET /api/vendors
+   Body: {"vendorName":"Test Vendor","vendorCode":"VEN-TEST","phone":"+91-9000000000","email":"test@vendor.in","address":"Test Address","gstNumber":"33TEST1234F1Z5","contactPerson":"Test Contact","isActive":true}
+Executing (default): SELECT [id], [vendorName], [vendorCode], [phone], [email], [address], [gstNumber], [contactPerson], [isActive], [createdAt], [updatedAt] FROM [VendorMasters] AS [VendorMaster] WHERE [VendorMaster].[isActive] = 1 ORDER BY [VendorMaster].[vendorName] ASC;

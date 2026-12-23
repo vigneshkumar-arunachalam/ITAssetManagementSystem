@@ -43,16 +43,24 @@ export default function Login() {
       localStorage.setItem('isAuthenticated', 'true');
       localStorage.setItem('name', data.name);
       localStorage.setItem('role', data.role);
-         localStorage.setItem('employeeCode', data.employeeCode);
+      localStorage.setItem('employeeCode', data.employeeCode);
       localStorage.setItem('employeeID', data.employeeID);
-      
 
-     // alert('Login successful!');
-      navigate('/assetdetails');
+
+      const userRole = (data.role || '').trim().toLowerCase();
+      if (userRole === 'admin') {
+        navigate('/assetdetails');
+      } else {
+        navigate('/ithelpdesk');
+      }
+
+
+      //       const userRole = (data.role || '').trim().toLowerCase();
+      // navigate(userRole === 'admin' ? '/assetdetails' : '/ithelpdesk', { replace: true });
 
     } catch (err) {
       setError(err.message || 'Something went wrong. Please check your network connection.');
-      setPassword(''); 
+      setPassword('');
     } finally {
       setLoading(false);
     }
@@ -92,7 +100,7 @@ export default function Login() {
 
       setSuccessMessage('Password changed successfully! You can now sign in.');
       setIsChangingPassword(false);
-      
+
       // Clear password states
       setCurrentPassword('');
       setNewPassword('');
@@ -117,8 +125,8 @@ export default function Login() {
       <div style={styles.card}>
         <h1 style={styles.heading}>{isChangingPassword ? 'Reset Password' : 'Login'}</h1>
         <p style={styles.subheading}>
-          {isChangingPassword 
-            ? 'Update your default password credentials' 
+          {isChangingPassword
+            ? 'Update your default password credentials'
             : 'Sign in with your username and password'}
         </p>
 
@@ -336,19 +344,19 @@ const styles = {
     fontSize: '14px',
     fontWeight: '500',
     marginTop: '8px',
-cursor: 'pointer',
-transition: 'background-color 0.2s'
-},
-cancelButton: {
-backgroundColor: '#e5e7eb',
-color: '#374151',
-padding: '12px',
-border: 'none',
-borderRadius: '6px',
-fontSize: '14px',
-fontWeight: '500',
-cursor: 'pointer',
-textAlign: 'center',
-transition: 'background-color 0.2s'
-}
+    cursor: 'pointer',
+    transition: 'background-color 0.2s'
+  },
+  cancelButton: {
+    backgroundColor: '#e5e7eb',
+    color: '#374151',
+    padding: '12px',
+    border: 'none',
+    borderRadius: '6px',
+    fontSize: '14px',
+    fontWeight: '500',
+    cursor: 'pointer',
+    textAlign: 'center',
+    transition: 'background-color 0.2s'
+  }
 };
