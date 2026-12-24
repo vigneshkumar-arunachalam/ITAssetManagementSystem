@@ -54,6 +54,8 @@ export const API_URLS = {
 
  getSLADashboard: `${API_BASE_URL}/sla-dashboard`,
 
+  reassignTicket: (id)=> `${API_BASE_URL}/sla-masters/${id}/reassign`,  // ✅ ADD 
+
 
 
  

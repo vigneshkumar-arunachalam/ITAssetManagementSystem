@@ -26,14 +26,22 @@ router.post('/sla-masters', slaMasterController.createSLAMaster);
 // Get- SLA masters
 router.get('/sla-masters', slaMasterController.getAllSLAMasters);
 
+// reassign tickets
+router.put('/sla-masters/:id/reassign', slaMasterController.reassignTicket);
 // Get- SLA masters by specific id
 router.get('/sla-masters/:id', slaMasterController.getSLAMasterById);
 // put-Update SLA masters by specific id
 router.put('/sla-masters/:id', slaMasterController.updateSLAMaster);
 //delete SLA master by specific id
 router.delete('/sla-masters/:id', slaMasterController.deleteSLAMaster);
+
 //sla dashboard
 router.get('/sla-dashboard', slaMasterController.getSLADashboard);
+
+
+router.get('/it-engineers', slaMasterController.getITDepartmentEmployees);
+
+
 
 
 module.exports=router;

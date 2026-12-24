@@ -84,27 +84,60 @@ exports.createSLAMaster = async (req, res) => {
 // GET /ASSETAPI/api/sla-masters?page=1&limit=10&search=LAP&ticketTypeID=1&priority=1&status=Open
 exports.getAllSLAMasters = async (req, res) => {
   try {
+     await SLAMaster.sequelize.query(
+      `
+      UPDATE [${SLAMaster.getTableName()}]
+      SET KPIStatus = 'Delayed'
+      WHERE isActive = 1
+        AND status NOT IN ('Resolved', 'Closed')
+        AND KPIStatus = 'Open'
+        AND ITClosingDate IS NOT NULL
+        AND CAST(ITClosingDate AS DATE) < CAST(SYSDATETIMEOFFSET() AT TIME ZONE 'India Standard Time' AS DATE)
+      `,
+      { type: SLAMaster.sequelize.QueryTypes.UPDATE }
+    );
+    
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const limit = Math.max(1, parseInt(req.query.limit, 10) || 10);
     const offset = (page - 1) * limit;
 
-    const { search, ticketTypeID, priority, fromDate, toDate, status, kpiStatus, employeeId, viewAll, isExport } = req.query;
+    const {
+      search,
+      ticketTypeID,
+      priority,
+      fromDate,
+      toDate,
+      status,
+      kpiStatus,
+      employeeId,
+      queueScope = 'my', // 'my' | 'assigned' | 'others'
+      isExport,
+    } = req.query;
 
-    // 1. Base filter: only active records
+    // 1. Base filter: only active records + mutually exclusive 3-tab Queue Scope
     const whereClause = { isActive: true };
 
-    // Filter to Personal Queue (assigned + self-raised) unless viewAll === 'true'
-    if (employeeId && viewAll !== 'true') {
+    if (employeeId) {
       const empIdNum = Number(employeeId);
-      whereClause[Op.and] = [
-        ...(whereClause[Op.and] || []),
-        {
-          [Op.or]: [
-            { raisedBy: empIdNum },
-            { ITResourceId: empIdNum },
-          ],
-        },
-      ];
+      if (queueScope === 'assigned') {
+        // 'All Tickets' -> tickets assigned to me by others (ITResourceId = me AND raisedBy <> me)
+        whereClause[Op.and] = [
+          ...(whereClause[Op.and] || []),
+          { ITResourceId: empIdNum },
+          { raisedBy: { [Op.ne]: empIdNum } },
+        ];
+      } else if (queueScope === 'others') {
+        // 'Others Ticket' -> except (My Tickets + All Tickets) -> assigned to other IT team members
+        whereClause[Op.and] = [
+          ...(whereClause[Op.and] || []),
+          { raisedBy: { [Op.ne]: empIdNum } },
+          { ITResourceId: { [Op.ne]: null } },
+          { ITResourceId: { [Op.ne]: empIdNum } },
+        ];
+      } else {
+        // 'My Tickets' -> tickets created by me (raisedBy = me)
+        whereClause.raisedBy = empIdNum;
+      }
     }
 
     // 2. Category filter
@@ -117,11 +150,11 @@ exports.getAllSLAMasters = async (req, res) => {
       whereClause.ITPriorityId = Number(priority);
     }
 
-    // 4. Status filter (Open, In Progress, Resolved, Closed)
+    // 4. Status filter (Open, In Progress, Resolved, Closed, Concern)
     if (status) {
       whereClause.status = status;
-    }else if(isExport!=='true'){
-      whereClause.status={ [Op.ne]: 'Closed' };
+    } else if (isExport !== 'true') {
+      whereClause.status = { [Op.ne]: 'Closed' };
     }
 
     // 4b. KPI Status filter (Open, On-time, Delayed)
@@ -129,8 +162,6 @@ exports.getAllSLAMasters = async (req, res) => {
       whereClause.KPIStatus = kpiStatus;
     }
 
-    // 4c. Created Date Range filter (Timezone-safe DATE comparison)
-    
     // 4c. Created Date Range filter (Timezone-safe DATE comparison)
     if (fromDate || toDate) {
       const dateConditions = [];
@@ -181,9 +212,15 @@ exports.getAllSLAMasters = async (req, res) => {
       const conditions = ['s.isActive = 1'];
       const replacements = {};
 
-      if (employeeId && viewAll !== 'true') {
-        conditions.push('(s.raisedBy = :empId OR s.ITResourceId = :empId)');
+      if (employeeId) {
         replacements.empId = Number(employeeId);
+        if (queueScope === 'assigned') {
+          conditions.push('s.ITResourceId = :empId AND s.raisedBy <> :empId');
+        } else if (queueScope === 'others') {
+          conditions.push('s.raisedBy <> :empId AND s.ITResourceId IS NOT NULL AND s.ITResourceId <> :empId');
+        } else {
+          conditions.push('s.raisedBy = :empId');
+        }
       }
       if (ticketTypeID) {
         conditions.push('s.ticketTypeID = :ticketTypeID');
@@ -251,6 +288,7 @@ exports.getAllSLAMasters = async (req, res) => {
         LEFT JOIN [${locTable}] loc WITH (NOLOCK) ON s.locationId = loc.id
         WHERE ${conditions.join(' AND ')}
         ORDER BY s.id DESC
+        OPTION (RECOMPILE)
         `,
         {
           replacements,
@@ -318,16 +356,29 @@ exports.getAllSLAMasters = async (req, res) => {
             ],
             order: [['id', 'DESC']],
           });
-
     const totalPages = Math.ceil(count / limit);
-        // Quick summary counts across the user's current queue scope
+
+    // Quick summary counts scoped to the currently active tab ('my' | 'assigned' | 'others')
     const queueWhere = { isActive: true };
-    if (employeeId && viewAll !== 'true') {
+    if (employeeId) {
       const empIdNum = Number(employeeId);
-      queueWhere[Op.or] = [{ raisedBy: empIdNum }, { ITResourceId: empIdNum }];
+      if (queueScope === 'assigned') {
+        queueWhere[Op.and] = [
+          { ITResourceId: empIdNum },
+          { raisedBy: { [Op.ne]: empIdNum } },
+        ];
+      } else if (queueScope === 'others') {
+        queueWhere[Op.and] = [
+          { raisedBy: { [Op.ne]: empIdNum } },
+          { ITResourceId: { [Op.ne]: null } },
+          { ITResourceId: { [Op.ne]: empIdNum } },
+        ];
+      } else {
+        queueWhere.raisedBy = empIdNum;
+      }
     }
 
-   const [
+    const [
       statusOpen,
       statusInProgress,
       statusResolved,
@@ -341,12 +392,11 @@ exports.getAllSLAMasters = async (req, res) => {
       SLAMaster.count({ where: { ...queueWhere, status: 'In Progress' } }),
       SLAMaster.count({ where: { ...queueWhere, status: 'Resolved' } }),
       SLAMaster.count({ where: { ...queueWhere, status: 'Closed' } }),
-        SLAMaster.count({ where: { ...queueWhere, status: 'Concern' } }),
+      SLAMaster.count({ where: { ...queueWhere, status: 'Concern' } }),
       SLAMaster.count({ where: { ...queueWhere, KPIStatus: 'Open' } }),
       SLAMaster.count({ where: { ...queueWhere, KPIStatus: 'On-time' } }),
       SLAMaster.count({ where: { ...queueWhere, KPIStatus: 'Delayed' } }),
     ]);
-
 
     return res.status(200).json({
       success: true,
@@ -364,7 +414,7 @@ exports.getAllSLAMasters = async (req, res) => {
           inProgress: statusInProgress,
           resolved: statusResolved,
           closed: statusClosed,
-          concern:statusConcern,
+          concern: statusConcern,
         },
         kpiStatus: {
           open: kpiOpen,
@@ -382,6 +432,192 @@ exports.getAllSLAMasters = async (req, res) => {
     });
   }
 };
+
+// Reassign ticket to another IT engineer & log movement trail + Ticket Status + KPI Status snapshot
+exports.reassignTicket = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { newITResourceId, reassignedBy, actionRole = 'Admin', remarks = '' } = req.body;
+
+    if (!newITResourceId) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please select a target IT engineer.',
+      });
+    }
+
+    const ticket = await SLAMaster.findByPk(id, {
+      include: [
+        { model: EmployeeMaster, as: 'itResource', attributes: ['id', 'employeeName', 'employeeCode'] },
+      ],
+    });
+
+    if (!ticket) {
+      return res.status(404).json({ success: false, message: 'Ticket not found.' });
+    }
+
+    const targetEngineer = await EmployeeMaster.findByPk(Number(newITResourceId), {
+      attributes: ['id', 'employeeName', 'employeeCode'],
+    });
+
+    if (!targetEngineer) {
+      return res.status(404).json({ success: false, message: 'Selected IT engineer not found.' });
+    }
+
+    if (Number(ticket.ITResourceId) === Number(targetEngineer.id)) {
+      return res.status(400).json({
+        success: false,
+        message: `Ticket is already assigned to ${targetEngineer.employeeName}.`,
+      });
+    }
+
+    const oldEngineerName = ticket.itResource?.employeeName || 'Unassigned';
+    const newEngineerName = targetEngineer.employeeName;
+
+    // 1. Update ITResourceId on SLAMaster
+    await ticket.update({
+      ITResourceId: targetEngineer.id,
+    });
+
+    // 2. Log permanent movement history with Ticket Status + KPI Status snapshot
+    const cleanReason = remarks && remarks.trim() ? ` — Reason: ${remarks.trim()}` : '';
+    const movementRemark = `Reassigned from ${oldEngineerName} to ${newEngineerName}${cleanReason}`;
+
+    await TicketActivityLog.create({
+      ticketId: ticket.id,
+      actionBy: reassignedBy ? Number(reassignedBy) : null,
+      actionRole,
+      statusSnapshot: ticket.status || 'Open',
+      kpiSnapshot: ticket.KPIStatus || 'Open',
+      remarks: movementRemark,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: `Ticket reassigned from ${oldEngineerName} to ${newEngineerName}.`,
+    });
+  } catch (error) {
+    console.error('Error reassigning ticket:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to reassign ticket',
+      error: error.message,
+    });
+  }
+};
+
+
+// Fetch all employees in the IT Department for the Reassign dropdown
+exports.getITDepartmentEmployees = async (req, res) => {
+  try {
+    const itDepts = await DepartmentMaster.findAll({
+      where: {
+        [Op.or]: [
+          { deptName: { [Op.like]: '%IT%' } },
+          { departmentShortName: { [Op.like]: '%IT%' } },
+          { departmentGroup: { [Op.like]: '%IT%' } },
+        ],
+      },
+      attributes: ['id'],
+    });
+
+    const deptIds = itDepts.map((d) => d.id);
+
+    const employees = await EmployeeMaster.findAll({
+      where: deptIds.length > 0 ? { departmentId: { [Op.in]: deptIds } } : {},
+      attributes: ['id', 'employeeCode', 'employeeName', 'departmentId', 'role'],
+      order: [['employeeName', 'ASC']],
+    });
+
+    return res.status(200).json({
+      success: true,
+      data: employees,
+    });
+  } catch (error) {
+    console.error('Error fetching IT department employees:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to load IT department employees',
+      error: error.message,
+    });
+  }
+};
+
+// Reassign ticket & log movement trail + Ticket Status + KPI Status snapshot
+
+// Reassign ticket to another IT engineer & log movement trail + Ticket Status + KPI Status snapshot
+exports.reassignTicket = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { newITResourceId, reassignedBy, actionRole = 'Admin', remarks = '' } = req.body;
+
+    if (!newITResourceId) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please select a target IT engineer.',
+      });
+    }
+
+    const ticket = await SLAMaster.findByPk(id, {
+      include: [
+        { model: EmployeeMaster, as: 'itResource', attributes: ['id', 'employeeName', 'employeeCode'] },
+      ],
+    });
+
+    if (!ticket) {
+      return res.status(404).json({ success: false, message: 'Ticket not found.' });
+    }
+
+    const targetEngineer = await EmployeeMaster.findByPk(Number(newITResourceId), {
+      attributes: ['id', 'employeeName', 'employeeCode'],
+    });
+
+    if (!targetEngineer) {
+      return res.status(404).json({ success: false, message: 'Selected IT engineer not found.' });
+    }
+
+    if (Number(ticket.ITResourceId) === Number(targetEngineer.id)) {
+      return res.status(400).json({
+        success: false,
+        message: `Ticket is already assigned to ${targetEngineer.employeeName}.`,
+      });
+    }
+
+    const oldEngineerName = ticket.itResource?.employeeName || 'Unassigned';
+    const newEngineerName = targetEngineer.employeeName;
+
+    // 1. Update ITResourceId on SLAMaster
+    await ticket.update({
+      ITResourceId: targetEngineer.id,
+    });
+
+    // 2. Log permanent movement history with Ticket Status + KPI Status snapshot
+    const cleanReason = remarks && remarks.trim() ? ` — Reason: ${remarks.trim()}` : '';
+    const movementRemark = `Reassigned from ${oldEngineerName} to ${newEngineerName}${cleanReason}`;
+
+    await TicketActivityLog.create({
+      ticketId: ticket.id,
+      actionBy: reassignedBy ? Number(reassignedBy) : null,
+      actionRole,
+      statusSnapshot: ticket.status || 'Open',
+      kpiSnapshot: ticket.KPIStatus || 'Open',
+      remarks: movementRemark,
+    });
+
+    return res.status(200).json({
+      success: true,
+      message: `Ticket reassigned from ${oldEngineerName} to ${newEngineerName}.`,
+    });
+  } catch (error) {
+    console.error('Error reassigning ticket:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to reassign ticket',
+      error: error.message,
+    });
+  }
+};
+
 
 
 
