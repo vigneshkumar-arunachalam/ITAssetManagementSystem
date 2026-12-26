@@ -6,22 +6,39 @@
 
 .helpdesk-summary {
   display: flex;
-  align-items: center;
-  gap: 12px;
-  overflow-x: auto;
+  flex-direction: column;
+  gap: 8px;
   min-width: 0;
 }
 
-.helpdesk-summary > .helpdesk-title-row,
-.helpdesk-summary > .helpdesk-status-pills {
+.helpdesk-summary-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-width: 0;
+}
+
+.helpdesk-summary-content {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  width: 100%;
+}
+
+.helpdesk-status-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: visible;
+}
+
+.helpdesk-summary-content .helpdesk-status-pills {
   flex: 0 0 auto;
-}
-
-.helpdesk-summary > .helpdesk-title-row {
-  flex-wrap: nowrap;
-}
-
-.helpdesk-summary > .helpdesk-status-pills {
   flex-wrap: nowrap;
   column-gap: 6px;
   margin-top: 0;
@@ -30,6 +47,12 @@
   border-radius: 10px;
   background: white;
   white-space: nowrap;
+}
+
+.helpdesk-header-actions {
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 
 .helpdesk-title-row {
@@ -87,7 +110,7 @@
 .helpdesk-control {
   min-width: 150px;
   min-height: 40px;
-  flex: 1 1 155px;
+  flex: 0 1 155px;
   border-color: #cbd5e1;
   border-radius: 8px;
   background-color: #fff;
@@ -102,7 +125,13 @@
 
 .helpdesk-search {
   min-width: 210px;
-  flex-basis: 230px;
+  width: 230px;
+  flex: 0 1 230px;
+}
+
+.helpdesk-filters > button {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .helpdesk-ticket-tabs {
@@ -189,14 +218,13 @@
     padding: 14px;
   }
 
-  .helpdesk-filters {
+  .helpdesk-summary-header {
     align-items: stretch;
+    flex-direction: column;
   }
 
-  .helpdesk-control,
-  .helpdesk-search {
-    min-width: 100%;
-    flex-basis: 100%;
+  .helpdesk-header-actions {
+    justify-content: flex-start;
   }
 
   .helpdesk-toolbar-footer {
