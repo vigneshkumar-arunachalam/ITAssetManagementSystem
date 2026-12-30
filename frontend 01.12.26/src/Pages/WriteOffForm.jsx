@@ -4,6 +4,8 @@ import { useAssetTransfers } from '../context/AssetTransferContext';
 import axios from 'axios';
 import API_URLS from '../config/api';
 import SearchableDropdown from '../Components/SearchableDropdown';
+import { showAlert,showBatchResult  } from '../utils/swalService';
+
 
 export default function WriteOffForm() {
   const { id } = useParams();
@@ -62,7 +64,7 @@ export default function WriteOffForm() {
         setConditions(c.data.data || []);
       } catch (err) {
         console.error('❌ Failed to load master data:', err);
-        alert('Failed to load master data');
+       // alert('Failed to load master data');
       } finally {
         setMasterLoading(false);
       }
@@ -172,7 +174,9 @@ export default function WriteOffForm() {
     e.preventDefault();
 
     if (!formData.transferDate) {
-      alert('Write off date is required');
+    
+      showAlert.warning('Write off date is required');
+
       return;
     }
 
@@ -205,16 +209,16 @@ export default function WriteOffForm() {
       }
 
       setLoading(false);
-      alert(
-        `✅ ${successCount} write off(s) created${failCount ? `, ❌ ${failCount} failed` : ''}`
-      );
+     
+      showBatchResult('write off', successCount, failCount);
       navigate('/write-off');
       return;
     }
 
     if (!formData.assetId) {
       setLoading(false);
-      alert('Please select an asset');
+       showAlert.warning('Please select an asset');
+     
       return;
     }
 
@@ -226,10 +230,10 @@ export default function WriteOffForm() {
     setLoading(false);
 
     if (res.success) {
-      alert(isEditing ? '✅ Write off updated' : '✅ Write off created');
+       showAlert.success(isEditing ? '✅ Write off updated' : '✅ Write off created');
       navigate('/write-off');
     } else {
-      alert(res.error || 'Failed to save write off');
+       showAlert.error(res.error || 'Failed to save write off');
     }
   };
 

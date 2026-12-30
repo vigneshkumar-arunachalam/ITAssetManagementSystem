@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAssetTransfers } from '../context/AssetTransferContext';
+import { showAlert } from '../utils/swalService';
 
 export default function InUseList() {
   const {
@@ -39,6 +40,10 @@ export default function InUseList() {
         : [...prev, transferId]
     );
   };
+   const formatDate = (dateStr) => {
+    if (!dateStr) return '-';
+    return dateStr.split('T')[0].split('-').reverse().join('-');
+  };
 
   const toggleSelectAll = () => {
     const filteredIds = filteredTransfers.map((t) => t.id);
@@ -65,8 +70,8 @@ export default function InUseList() {
 
     if (result.success) {
       setSelectedTransferIds([]);
-      alert(`${result.deletedCount} record(s) deleted`);
-    } else alert(result.error || 'Failed to delete');
+      showAlert.success(`${result.deletedCount} record(s) deleted`);
+    } else showAlert.error(result.error || 'Failed to delete');
   };
 
   const handleDelete = async (id) => {
@@ -74,7 +79,7 @@ export default function InUseList() {
     setIsDeleting(true);
     const result = await deleteTransfer(id);
     setIsDeleting(false);
-    if (!result.success) alert(result.error || 'Failed to delete');
+    if (!result.success) showAlert.error(result.error || 'Failed to delete');
   };
 
   const handleSearch = (value) => {
@@ -191,7 +196,9 @@ export default function InUseList() {
                   </td>
                   <td>{t.asset?.assetID || t.assetId || 'N/A'}</td>
                   <td>{t.assetName || '-'}</td>
-                  <td>{t.inUseFromDate || t.transferDate || '-'}</td>
+                  
+                  <td>{formatDate(t.inUseFromDate || t.transferDate)}</td>
+
                  <td>{t.sourceEmployee?.employeeName || '-'}</td>
                   <td>{t.sourceLocation?.locationName || '-'}</td>
                   <td>{t.sourceDepartment?.deptName || '-'}</td>

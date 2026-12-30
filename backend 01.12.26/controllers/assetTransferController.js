@@ -6,6 +6,7 @@ const {
   AssetType
 } = require('../models');
 const { Op } = require('sequelize');
+const sequelize=require('../config/db');
 
 const INCLUDE = [
   { model: AssetMaster, as: 'asset', attributes: ['id', 'assetID', 'brand', 'model', 'serialNumber', 'employeecode', 'locationId', 'departmentId', 'assetconditionId'] },
@@ -94,61 +95,156 @@ const ASSET_STATUS = {
 };
 
 exports.createTransfer = async (req, res) => {
+  const t = await sequelize.transaction();
+
   try {
     const {
-      assetId, assetName, transferDate, transferType,
-      sourceDepartmentId, newDepartmentId, newEmployeeCode,
-      newLocationId, assetConditionId, remarks, status,
+      assetId,
+      assetName,
+      transferDate,
+      transferType,
+      sourceDepartmentId,
+      sourceLocationId,     // Optional: pass current locationId from frontend if available
+      sourceEmployeeCode,   // Optional: pass current employeecode from frontend if available
+      newDepartmentId,
+      newEmployeeCode,
+      newLocationId,
+      assetConditionId,
+      remarks,
+      status,
 
-      assetIssue, assetIssueDate, actionTaken, actionTakenDate,
-      vendorName, vendorBillNo, cost,
-      idleFromDate, inUseFromDate,
-      sparesJson, sparesCost
+      assetIssue,
+      assetIssueDate,
+      actionTaken,
+      actionTakenDate,
+      vendorName,
+      vendorBillNo,
+      cost,
+      idleFromDate,
+      inUseFromDate,
+      sparesJson,
+      sparesCost,
     } = req.body;
 
     if (!assetId || !transferDate) {
+      await t.rollback();
       return res.status(400).json({
         success: false,
-        message: 'assetId and transferDate are required'
+        message: 'assetId and transferDate are required',
       });
     }
 
-    const asset = await AssetMaster.findByPk(assetId);
+    // 1. Row-lock the asset inside the transaction so concurrent requests wait in line
+    const asset = await AssetMaster.findByPk(assetId, {
+      transaction: t,
+      lock: t.LOCK.UPDATE,
+    });
+
     if (!asset) {
-      return res.status(400).json({ success: false, message: 'Asset not found' });
+      await t.rollback();
+      return res.status(404).json({ success: false, message: 'Asset not found' });
     }
 
     const finalType = transferType || 'Transfer';
 
-    // 1. Create the transfer record
-    const transfer = await AssetTransfer.create({
-      assetId,
-      assetName: `${asset.brand || ''} ${asset.model || ''}`.trim() || asset.assetID,
-      transferDate,
-      transferType: finalType,
-      sourceEmployeeCode: asset.employeecode || null,
-      sourceLocationId: asset.locationId || null,
-      sourceDepartmentId: sourceDepartmentId || asset.departmentId || null,
-      newDepartmentId: newDepartmentId || null,
-      newEmployeeCode: newEmployeeCode || null,
-      newLocationId: newLocationId || null,
-      assetConditionId: assetConditionId || null,
-      remarks: remarks || null,
-      status: status || 'Completed',
-      assetIssue: assetIssue || null,
-      assetIssueDate: assetIssueDate || null,
-      actionTaken: actionTaken || null,
-      actionTakenDate: actionTakenDate || null,
-      vendorName: vendorName || null,
-      vendorBillNo: vendorBillNo || null,
-      cost: cost ? parseFloat(cost) : null,
-      idleFromDate: idleFromDate || null,
-      inUseFromDate: inUseFromDate || null,
-      sparesJson: sparesJson || null,
-      sparesCost: sparesCost ? parseFloat(sparesCost) : null,
+    // 2. Block if an open/pending transfer already exists for this asset
+    const pendingTransfer = await AssetTransfer.findOne({
+      where: {
+        assetId,
+        status: { [Op.in]: ['Pending', 'In Transit'] },
+      },
+      transaction: t,
     });
 
-    // 2. ✅ Determine new asset status based on transfer type
+    if (pendingTransfer) {
+      await t.rollback();
+      return res.status(409).json({
+        success: false,
+        message: `Transfer blocked: ${asset.assetID} already has a ${pendingTransfer.status} transfer.`,
+      });
+    }
+
+    // 3. Stale-form guard: block if another engineer already moved this asset from its expected source
+    if (
+      sourceLocationId !== undefined &&
+      sourceLocationId !== null &&
+      sourceLocationId !== '' &&
+      Number(asset.locationId) !== Number(sourceLocationId)
+    ) {
+      await t.rollback();
+      return res.status(409).json({
+        success: false,
+        message: `Conflict: ${asset.assetID} was already transferred to another location. Please refresh the list.`,
+      });
+    }
+
+    if (
+      sourceEmployeeCode &&
+      asset.employeecode &&
+      String(asset.employeecode).trim() !== String(sourceEmployeeCode).trim()
+    ) {
+      await t.rollback();
+      return res.status(409).json({
+        success: false,
+        message: `Conflict: ${asset.assetID} is now assigned to ${asset.employeecode}. Please refresh the list.`,
+      });
+    }
+
+    // 4. Duplicate-submission guard: block identical Transfer within 2 minutes (e.g., double-click or race)
+    if (finalType === 'Transfer') {
+      const twoMinutesAgo = new Date(Date.now() - 2 * 60 * 1000);
+      const duplicateRecent = await AssetTransfer.findOne({
+        where: {
+          assetId,
+          transferType: 'Transfer',
+          newLocationId: newLocationId || null,
+          newEmployeeCode: newEmployeeCode || null,
+          createdAt: { [Op.gte]: twoMinutesAgo },
+        },
+        transaction: t,
+      });
+
+      if (duplicateRecent) {
+        await t.rollback();
+        return res.status(409).json({
+          success: false,
+          message: `Duplicate blocked: ${asset.assetID} was already transferred to this destination just moments ago.`,
+        });
+      }
+    }
+
+    // 5. Create the transfer record
+    const transfer = await AssetTransfer.create(
+      {
+        assetId,
+        assetName: `${asset.brand || ''} ${asset.model || ''}`.trim() || asset.assetID,
+        transferDate,
+        transferType: finalType,
+        sourceEmployeeCode: asset.employeecode || null,
+        sourceLocationId: asset.locationId || null,
+        sourceDepartmentId: sourceDepartmentId || asset.departmentId || null,
+        newDepartmentId: newDepartmentId || null,
+        newEmployeeCode: newEmployeeCode || null,
+        newLocationId: newLocationId || null,
+        assetConditionId: assetConditionId || null,
+        remarks: remarks || null,
+        status: status || 'Completed',
+        assetIssue: assetIssue || null,
+        assetIssueDate: assetIssueDate || null,
+        actionTaken: actionTaken || null,
+        actionTakenDate: actionTakenDate || null,
+        vendorName: vendorName || null,
+        vendorBillNo: vendorBillNo || null,
+        cost: cost ? parseFloat(cost) : null,
+        idleFromDate: idleFromDate || null,
+        inUseFromDate: inUseFromDate || null,
+        sparesJson: sparesJson || null,
+        sparesCost: sparesCost ? parseFloat(sparesCost) : null,
+      },
+      { transaction: t }
+    );
+
+    // 6. Determine new asset status based on transfer type
     let newStatusId = asset.assetstatusId;
     let newIsActive = asset.isActive;
 
@@ -156,61 +252,60 @@ exports.createTransfer = async (req, res) => {
       case 'Transfer':
         newStatusId = ASSET_STATUS.IN_USE; // 18
         break;
-
       case 'Spares':
-        // ✅ If asset was Idle (being repaired), fixing it with spares flips it back to InUse
-        if (asset.assetstatusId === ASSET_STATUS.IDLE) {
-          newStatusId = ASSET_STATUS.IN_USE;
-        } else {
-          newStatusId = asset.assetstatusId;   // unchanged
-        }
+        newStatusId =
+          asset.assetstatusId === ASSET_STATUS.IDLE
+            ? ASSET_STATUS.IN_USE
+            : asset.assetstatusId;
         break;
-
       case 'Repair Service':
       case 'Drop':
-        newStatusId = ASSET_STATUS.IDLE;   // 17 (Broken/Repairing = Idle)
+        newStatusId = ASSET_STATUS.IDLE; // 17
         break;
-
       case 'Write Off':
-        newStatusId = ASSET_STATUS.SCRAP;    // 16
-        newIsActive = false;                 // ✅ Hide from default list
+        newStatusId = ASSET_STATUS.SCRAP; // 16
+        newIsActive = false;
         break;
-
       case 'Idle':
-        newStatusId = ASSET_STATUS.IDLE;     // 17
+        newStatusId = ASSET_STATUS.IDLE; // 17
         break;
-
       case 'In-use':
-        newStatusId = ASSET_STATUS.IN_USE;   // 18
+        newStatusId = ASSET_STATUS.IN_USE; // 18
         break;
-
       default:
         break;
     }
 
-    // 3. ✅ Update the asset — custodian + status
-    await asset.update({
-      employeecode: newEmployeeCode || asset.employeecode,
-      locationId: newLocationId || asset.locationId,
-      departmentId: newDepartmentId || asset.departmentId,
-      assetconditionId: assetConditionId || asset.assetconditionId,
-      assetstatusId: newStatusId,
-      isActive: newIsActive
-    });
+    // 7. Update the asset — custodian + status atomically
+    await asset.update(
+      {
+        employeecode: newEmployeeCode || asset.employeecode,
+        locationId: newLocationId || asset.locationId,
+        departmentId: newDepartmentId || asset.departmentId,
+        assetconditionId: assetConditionId || asset.assetconditionId,
+        assetstatusId: newStatusId,
+        isActive: newIsActive,
+      },
+      { transaction: t }
+    );
 
-    // 4. Return the created transfer with relationships
+    await t.commit();
+
+    // 8. Return the created transfer with relationships
     const created = await AssetTransfer.findByPk(transfer.id, { include: INCLUDE });
 
-    res.status(201).json({
+    return res.status(201).json({
       success: true,
       message: 'Transfer created',
-      data: created
+      data: created,
     });
   } catch (error) {
+    await t.rollback();
     console.error('❌ createTransfer FAILED:', error.message);
-    res.status(500).json({ success: false, message: error.message });
+    return res.status(500).json({ success: false, message: error.message });
   }
 };
+
 
 // ============================================
 // UPDATE

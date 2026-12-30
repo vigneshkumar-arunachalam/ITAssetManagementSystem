@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import API_URLS from '../config/api';
+import { showAlert } from '../utils/swalService';
 
 const PAGE_SIZE = 10;
 
@@ -86,15 +87,15 @@ export default function SpareMaster() {
     try {
       if (editingId) {
         await axios.put(`${API_URLS.spareDetails}/${editingId}`, formData);
-        alert('✅ Spare updated');
+        showAlert.warning('✅ Spare updated');
       } else {
         await axios.post(API_URLS.spareDetails, formData);
-        alert('✅ Spare created');
+        showAlert.warning('✅ Spare created');
       }
       setIsModalOpen(false);
       fetchSpares();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to save');
+      showAlert.error(err.response?.data?.message || 'Failed to save');
     }
   };
 
@@ -107,10 +108,10 @@ export default function SpareMaster() {
       return;
     try {
       await axios.delete(`${API_URLS.spareDetails}/${id}`);
-      alert('✅ Spare deactivated');
+      showAlert.success('✅ Spare deactivated');
       fetchSpares();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to deactivate');
+      showAlert.error(err.response?.data?.message || 'Failed to deactivate');
     }
   };
 
@@ -118,10 +119,10 @@ export default function SpareMaster() {
     if (!window.confirm('Reactivate this spare?')) return;
     try {
       await axios.post(`${API_URLS.spareDetails}/${id}/reactivate`);
-      alert('✅ Spare reactivated');
+      showAlert.success('✅ Spare reactivated');
       fetchSpares();
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to reactivate');
+      showAlert.error(err.response?.data?.message || 'Failed to reactivate');
     }
   };
 

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAssetTransfers } from '../context/AssetTransferContext';
+import { showAlert } from '../utils/swalService';
 
 export default function SparesList() {
   const {
@@ -32,6 +33,10 @@ export default function SparesList() {
       prev.includes(transferId) ? prev.filter((id) => id !== transferId) : [...prev, transferId]
     );
   };
+  const formatDate = (dateStr) => {
+  if (!dateStr) return '-';
+  return dateStr.split('T')[0].split('-').reverse().join('-');
+};
 
   const toggleSelectAll = () => {
     const filteredIds = filteredTransfers.map((t) => t.id);
@@ -59,8 +64,9 @@ export default function SparesList() {
 
     if (result.success) {
       setSelectedTransferIds([]);
-      alert(`${result.deletedCount} spares record(s) deleted`);
-    } else alert(result.error || 'Failed to delete');
+    
+      showAlert.success(`${result.deletedCount} spares record(s) deleted.`, 'Deleted!');
+    } else showAlert.error(result.error || 'Failed to delete');
   };
 
   const handleDelete = async (id) => {
@@ -68,7 +74,7 @@ export default function SparesList() {
     setIsDeleting(true);
     const result = await deleteTransfer(id);
     setIsDeleting(false);
-    if (!result.success) alert(result.error || 'Failed to delete');
+    if (!result.success) showAlert.error(result.error || 'Failed to delete');
   };
 
   const handleSearch = (value) => {
@@ -196,7 +202,7 @@ export default function SparesList() {
                     </td>
                     <td>{t.asset?.assetID || t.assetId || 'N/A'}</td>
                     <td>{t.assetName || '-'}</td>
-                    <td>{t.transferDate || '-'}</td>
+                    <td>{formatDate(t.transferDate) || '-'}</td>
                     <td>{t.vendorName || '-'}</td>
                     <td>
                       <span style={styles.badge}>

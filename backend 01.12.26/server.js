@@ -82,6 +82,7 @@ app.use(BASE_URL, authRoutes);
 
 // Employees
 app.use(`${BASE_URL}employees`, employeeRoutes);
+
 // Ticket Categories
 app.use(`${BASE_URL}ticket-categories`, ticketGeneralRoutes);
 

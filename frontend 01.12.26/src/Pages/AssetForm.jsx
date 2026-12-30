@@ -4,6 +4,7 @@ import { useAssets } from '../context/AssetContext';
 import axios from 'axios';
 import API_URLS from '../config/api';
 import SearchableDropdown from '../Components/SearchableDropdown';
+import { showAlert } from '../utils/swalService';
 
 // ✅ Company code constant
 const COMPANY_CODE = 'CACPL';
@@ -102,11 +103,11 @@ export default function AssetForm() {
         setVendors(vendorsRes.data.data || []);
         setAssetTypes(assetTypesRes.data.data || []);
 
-       // console.log('✅ Master data loaded successfully');
-       // console.log('Vendors:', vendorsRes.data.data || []);
+        // console.log('✅ Master data loaded successfully');
+        // console.log('Vendors:', vendorsRes.data.data || []);
       } catch (error) {
         console.error('❌ Error fetching master data:', error);
-        alert('Failed to load dropdown data. Please check console for details.');
+        //  alert('Failed to load dropdown data. Please check console for details.');
       } finally {
         setMasterLoading(false);
       }
@@ -269,7 +270,7 @@ export default function AssetForm() {
           }
         } catch (error) {
           console.error('Error fetching asset:', error);
-          alert('Failed to load asset data');
+          showAlert.error('Failed to load asset data');
         }
       };
       fetchAsset();
@@ -399,22 +400,51 @@ export default function AssetForm() {
 
     // ✅ Frontend validation
     if (!formData.assetID || formData.assetID.trim() === '') {
-      alert('⚠️ Asset ID is empty. Please select Asset Type, Location, and Department.');
+      showAlert.warning('⚠️ Asset ID is empty. Please select Asset Type, Location, and Department.');
       return;
     }
 
     if (!formData.assetTypeID || !formData.locationId || !formData.departmentId) {
-      alert('⚠️ Please select Asset Type, Location, and Department.');
+      showAlert.warning('⚠️ Please select Asset Type, Location, and Department.');
       return;
     }
 
     if (!formData.assetconditionId) {
-      alert('⚠️ Please select Asset Condition.');
+      showAlert.warning('⚠️ Please select Asset Condition.');
       return;
     }
 
     if (!formData.warrantystatusid) {
-      alert('⚠️ Please select Warranty Status.');
+      showAlert.warning('⚠️ Please select Warranty Status.');
+      return;
+    }
+     if (!formData.assetInstalledBy) {
+      showAlert.warning('⚠️ Please select Asset Installed By');
+      return;
+    }
+     if (!formData.brand) {
+      showAlert.warning('⚠️ Please select Brand');
+      return;
+    }
+      if (!formData.model) {
+      showAlert.warning('⚠️ Please select Model');
+      return;
+    } 
+
+     if (!formData.assetPurchaseDate) {
+      showAlert.warning('⚠️ Please select Asset Purchase Date');
+      return;
+    }
+      if (!formData.assetInstallationDate) {
+      showAlert.warning('⚠️ Please select Asset Installation Date');
+      return;
+    }
+    if (!formData.assetDescription) {
+      showAlert.warning('⚠️ Please provide Asset Description');
+      return;
+    }
+    if (!formData.remarks) {
+      showAlert.warning('⚠️ Please provide Remarks');
       return;
     }
 
@@ -470,14 +500,18 @@ export default function AssetForm() {
       }
 
       if (result.success) {
-        alert(isEditing ? '✅ Asset updated successfully!' : '✅ Asset created successfully!');
+        // alert(isEditing ? '✅ Asset updated successfully!' : '✅ Asset created successfully!');
+        showAlert.success(isEditing ? 'Asset updated successfully!' : 'Asset created successfully!');
+
+
         navigate('/assetdetails');
       } else {
-        alert(result.error || '❌ Failed to save asset');
+        // alert(result.error || '❌ Failed to save asset');
+        showAlert.error(result.error || '❌ Failed to save asset')
       }
     } catch (error) {
       console.error('Error saving asset:', error);
-      alert('❌ An error occurred while saving the asset');
+      showAlert.error('❌ An error occurred while saving the asset');
     } finally {
       setLoading(false);
     }

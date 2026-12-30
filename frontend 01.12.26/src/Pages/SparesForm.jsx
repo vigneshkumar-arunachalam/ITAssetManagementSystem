@@ -4,6 +4,7 @@ import { useAssetTransfers } from '../context/AssetTransferContext';
 import axios from 'axios';
 import API_URLS from '../config/api';
 import SearchableDropdown from '../Components/SearchableDropdown';
+import { showAlert,showBatchResult } from '../utils/swalService';
 
 export default function SparesForm() {
   const { id } = useParams();
@@ -76,7 +77,7 @@ export default function SparesForm() {
         setSpareMasters(s.data.data || []);
       } catch (err) {
         console.error('❌ Failed to load master data:', err);
-        alert('Failed to load master data');
+        //  alert('Failed to load master data');
       } finally {
         setMasterLoading(false);
       }
@@ -129,13 +130,13 @@ export default function SparesForm() {
             sourceLocationId: t.sourceLocationId
               ? String(t.sourceLocationId)
               : t.asset?.locationId
-              ? String(t.asset.locationId)
-              : '',
+                ? String(t.asset.locationId)
+                : '',
             sourceDepartmentId: t.sourceDepartmentId
               ? String(t.sourceDepartmentId)
               : t.asset?.departmentId
-              ? String(t.asset.departmentId)
-              : '',
+                ? String(t.asset.departmentId)
+                : '',
 
             assetConditionId: t.assetConditionId ? String(t.assetConditionId) : '',
             remarks: t.remarks || ''
@@ -230,134 +231,145 @@ export default function SparesForm() {
     }, 0);
   };
 
- const handleSubmit = async (e) => {
-  e.preventDefault();
+  const handleSubmit = async (e) => {
+    e.preventDefault();
 
-  if (!formData.transferDate) {
-    alert('Spare date is required');
-    return;
-  }
-
-  // ✅ Filter rows that have any data
-  const filledRows = spares.filter(
-    (row) => row.spareId || row.quantity || row.cost
-  );
-
-  // ✅ Item A: Check for duplicate spares
-  const spareIds = filledRows.map((r) => r.spareId).filter(Boolean);
-  const uniqueIds = new Set(spareIds);
-  if (spareIds.length !== uniqueIds.size) {
-    alert('⚠️ Duplicate spare selected. Each spare can only appear once.');
-    return;
-  }
-
-  // ✅ Item B: Validate quantity and cost per row
-  for (let i = 0; i < filledRows.length; i++) {
-    const row = filledRows[i];
-    const qty = parseFloat(row.quantity);
-    const cost = parseFloat(row.cost);
-
-    if (!row.spareId) {
-      alert(`⚠️ Row ${i + 1}: Please select a spare.`);
+    if (!formData.transferDate) {
+      showAlert.warning('Spare date is required');
       return;
     }
-    if (!qty || qty <= 0) {
-      alert(`⚠️ Row ${i + 1}: Quantity must be greater than 0.`);
+
+    // ✅ Filter rows that have any data
+    const filledRows = spares.filter(
+      (row) => row.spareId || row.quantity || row.cost
+    );
+
+    // ✅ Item A: Check for duplicate spares
+    const spareIds = filledRows.map((r) => r.spareId).filter(Boolean);
+    const uniqueIds = new Set(spareIds);
+    if (spareIds.length !== uniqueIds.size) {
+      showAlert.warning('⚠️ Duplicate spare selected. Each spare can only appear once.');
       return;
     }
-    if (!cost || cost <= 0) {
-      alert(`⚠️ Row ${i + 1}: Cost must be greater than 0.`);
-      return;
-    }
-  }
 
-  // ✅ Build valid spares list
-  const validSpares = filledRows.map((row) => ({
-    spareId: parseInt(row.spareId, 10),
-    quantity: parseFloat(row.quantity),
-    cost: parseFloat(row.cost)
-  }));
+    // ✅ Item B: Validate quantity and cost per row
+    for (let i = 0; i < filledRows.length; i++) {
+      const row = filledRows[i];
+      const qty = parseFloat(row.quantity);
+      const cost = parseFloat(row.cost);
 
-  // ✅ Item D: Calculate total cost
-  const totalSparesCost = validSpares.reduce(
-    (sum, r) => sum + r.quantity * r.cost,
-    0
-  );
-
-  const basePayload = {
-    assetName: formData.assetName || null,
-    transferDate: formData.transferDate,
-    transferType: FORCED_TYPE,
-
-    assetIssue: formData.assetIssue || null,
-    assetIssueDate: formData.assetIssueDate || null,
-    actionTaken: formData.actionTaken || null,
-    actionTakenDate: formData.actionTakenDate || null,
-    vendorName: formData.vendorName || null,
-    vendorBillNo: formData.vendorBillNo || null,
-
-    sourceEmployeeCode: formData.sourceEmployeeCode || null,
-    sourceLocationId: formData.sourceLocationId || null,
-    sourceDepartmentId: formData.sourceDepartmentId || null,
-
-    assetConditionId: formData.assetConditionId || null,
-    remarks: formData.remarks || null,
-    status: 'Completed',
-
-    // ✅ Serialize + save total
-    sparesJson: JSON.stringify(validSpares),
-    sparesCost: totalSparesCost
-  };
-
-  setLoading(true);
-
-  if (isBulkMode && selectedAssets.length > 0 && !isEditing) {
-    let successCount = 0;
-    let failCount = 0;
-    const failedAssets = [];   // ✅ Item I: track which failed
-
-    for (const asset of selectedAssets) {
-      const payload = { ...basePayload, assetId: asset.id };
-      const res = await addTransfer(payload);
-      if (res.success) {
-        successCount++;
-      } else {
-        failCount++;
-        failedAssets.push(asset.assetID || `ID ${asset.id}`);
+      if (!row.spareId) {
+        showAlert.warning(`⚠️ Row ${i + 1}: Please select a spare.`);
+        return;
+      }
+      if (!qty || qty <= 0) {
+        showAlert.warning(`⚠️ Row ${i + 1}: Quantity must be greater than 0.`);
+        return;
+      }
+      if (!cost || cost <= 0) {
+        showAlert.warning(`⚠️ Row ${i + 1}: Cost must be greater than 0.`);
+        return;
       }
     }
 
-    setLoading(false);
+    // ✅ Build valid spares list
+    const validSpares = filledRows.map((row) => ({
+      spareId: parseInt(row.spareId, 10),
+      quantity: parseFloat(row.quantity),
+      cost: parseFloat(row.cost)
+    }));
 
-    let msg = `✅ ${successCount} spares record(s) created`;
-    if (failCount) {
-      msg += `\n❌ ${failCount} failed:\n   ${failedAssets.join('\n   ')}`;
+    // ✅ Item D: Calculate total cost
+    const totalSparesCost = validSpares.reduce(
+      (sum, r) => sum + r.quantity * r.cost,
+      0
+    );
+
+    const basePayload = {
+      assetName: formData.assetName || null,
+      transferDate: formData.transferDate,
+      transferType: FORCED_TYPE,
+
+      assetIssue: formData.assetIssue || null,
+      assetIssueDate: formData.assetIssueDate || null,
+      actionTaken: formData.actionTaken || null,
+      actionTakenDate: formData.actionTakenDate || null,
+      vendorName: formData.vendorName || null,
+      vendorBillNo: formData.vendorBillNo || null,
+
+      sourceEmployeeCode: formData.sourceEmployeeCode || null,
+      sourceLocationId: formData.sourceLocationId || null,
+      sourceDepartmentId: formData.sourceDepartmentId || null,
+
+      assetConditionId: formData.assetConditionId || null,
+      remarks: formData.remarks || null,
+      status: 'Completed',
+
+      // ✅ Serialize + save total
+      sparesJson: JSON.stringify(validSpares),
+      sparesCost: totalSparesCost
+    };
+
+    setLoading(true);
+
+    if (isBulkMode && selectedAssets.length > 0 && !isEditing) {
+      let successCount = 0;
+      let failCount = 0;
+      const failedAssets = [];   // ✅ Item I: track which failed
+
+      for (const asset of selectedAssets) {
+        const payload = { ...basePayload, assetId: asset.id };
+        const res = await addTransfer(payload);
+        if (res.success) {
+          successCount++;
+        } else {
+          failCount++;
+          failedAssets.push(asset.assetID || `ID ${asset.id}`);
+        }
+      }
+
+      setLoading(false);
+
+
+
+      // let msg = `${successCount} spares record(s) created.`;
+
+      // if (failCount > 0) {
+      //   msg += `\n\n${failCount} failed:\n${failedAssets.join('\n')}`;
+      // }
+
+      // if (failCount > 0 && successCount > 0) {
+      //   showAlert.warning(msg, 'Partial Spares Update');
+      // } else if (failCount > 0) {
+      //   showAlert.error(msg, 'Spares Update Failed');
+      // } else {
+      //   showAlert.success(msg);
+      // }
+      showBatchResult('spares record', successCount, failCount, failedAssets.join('\n'));
+      navigate('/spares');
+      return;
     }
-    alert(msg);
-    navigate('/spares');
-    return;
-  }
 
-  if (!formData.assetId) {
+    if (!formData.assetId) {
+      setLoading(false);
+      showAlert.warning('Please select an asset');
+      return;
+    }
+
+    const payload = { ...basePayload, assetId: parseInt(formData.assetId, 10) };
+    const res = isEditing
+      ? await updateTransfer(id, payload)
+      : await addTransfer(payload);
+
     setLoading(false);
-    alert('Please select an asset');
-    return;
-  }
 
-  const payload = { ...basePayload, assetId: parseInt(formData.assetId, 10) };
-  const res = isEditing
-    ? await updateTransfer(id, payload)
-    : await addTransfer(payload);
-
-  setLoading(false);
-
-  if (res.success) {
-    alert(isEditing ? '✅ Spares updated' : '✅ Spares record created');
-    navigate('/spares');
-  } else {
-    alert(res.error || 'Failed to save spares');
-  }
-};
+    if (res.success) {
+      showAlert.success(isEditing ? '✅ Spares updated' : '✅ Spares record created');
+      navigate('/spares');
+    } else {
+      showAlert.error(res.error || 'Failed to save spares');
+    }
+  };
 
   if (masterLoading) {
     return <div style={{ padding: 40, textAlign: 'center' }}>Loading...</div>;
@@ -371,8 +383,8 @@ export default function SparesForm() {
         {isEditing
           ? '✏️ Edit Spares'
           : isBulkMode
-          ? `➕ Spares for ${selectedAssets.length} Asset(s)`
-          : '➕ Add Spares'}
+            ? `➕ Spares for ${selectedAssets.length} Asset(s)`
+            : '➕ Add Spares'}
       </h1>
 
       {isBulkMode && selectedAssets.length > 0 && (
@@ -714,10 +726,10 @@ export default function SparesForm() {
             {loading
               ? 'Saving...'
               : isEditing
-              ? 'Update Spares'
-              : isBulkMode
-              ? `Save Spares for ${selectedAssets.length} Asset(s)`
-              : 'Create Spares Record'}
+                ? 'Update Spares'
+                : isBulkMode
+                  ? `Save Spares for ${selectedAssets.length} Asset(s)`
+                  : 'Create Spares Record'}
           </button>
         </div>
       </form>

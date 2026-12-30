@@ -9,13 +9,18 @@ const {
   TicketActivityLog,
 } = require('../models');
 
-const { Op,Sequelize  } = require('sequelize');
+
+const { sendTicketCreatedEmails } = require('../utils/mailer');
+
+
+const { Op, Sequelize } = require('sequelize');
 
 // Helper: converts empty string "" to null
 const toNullableInt = (val) => (val === '' || val === null || val === undefined ? null : Number(val));
 const toNullableStr = (val) => (val === '' || val === null || val === undefined ? null : val);
 
 // POST /ASSETAPI/api/sla-masters
+
 exports.createSLAMaster = async (req, res) => {
   try {
     const {
@@ -45,6 +50,23 @@ exports.createSLAMaster = async (req, res) => {
       });
     }
 
+    if (String(ticketTypeID) === '3') {
+      if (!generalRequirement || !String(generalRequirement).trim()) {
+        return res.status(400).json({
+          success: false,
+          message: 'generalRequirement is required for General category',
+        });
+      }
+    } else {
+      if (!issueTypeId || !locationId || !remark || !String(remark).trim()) {
+        return res.status(400).json({
+          success: false,
+          message: 'issueTypeId, locationId, and remark are required',
+        });
+      }
+    }
+
+
     const newRecord = await SLAMaster.create({
       ticketTypeID: Number(ticketTypeID),
       ticketSubCategoryId: toNullableInt(ticketSubCategoryId),
@@ -65,6 +87,39 @@ exports.createSLAMaster = async (req, res) => {
       KPIStatus: KPIStatus || 'Open',
     });
 
+    // Fetch raiser, assignee, and labels for email notification
+    const [raiser, assignee, category, subCategory, issueType, location] = await Promise.all([
+      newRecord.raisedBy
+        ? EmployeeMaster.findByPk(newRecord.raisedBy, { attributes: ['employeeName', 'employeeCode', 'email'] })
+        : null,
+      newRecord.ITResourceId
+        ? EmployeeMaster.findByPk(newRecord.ITResourceId, { attributes: ['employeeName', 'employeeCode', 'email'] })
+        : null,
+      newRecord.ticketTypeID
+        ? TicketCategoryMaster.findByPk(newRecord.ticketTypeID, { attributes: ['categoryName'] })
+        : null,
+      newRecord.ticketSubCategoryId
+        ? TicketSubCategoryMaster.findByPk(newRecord.ticketSubCategoryId, { attributes: ['subCategoryName'] })
+        : null,
+      newRecord.issueTypeId
+        ? TicketIssueTypeMaster.findByPk(newRecord.issueTypeId, { attributes: ['issueTypeName'] })
+        : null,
+      newRecord.locationId
+        ? LocationMaster.findByPk(newRecord.locationId, { attributes: ['locationName'] })
+        : null,
+    ]);
+
+    // Send emails asynchronously (non-blocking)
+    sendTicketCreatedEmails({
+      ticket: newRecord,
+      raiser,
+      assignee,
+      category,
+      subCategory,
+      issueType,
+      location,
+    });
+
     return res.status(201).json({
       success: true,
       message: 'SLA ticket created successfully',
@@ -81,10 +136,11 @@ exports.createSLAMaster = async (req, res) => {
 };
 
 
+
 // GET /ASSETAPI/api/sla-masters?page=1&limit=10&search=LAP&ticketTypeID=1&priority=1&status=Open
 exports.getAllSLAMasters = async (req, res) => {
   try {
-     await SLAMaster.sequelize.query(
+    await SLAMaster.sequelize.query(
       `
       UPDATE [${SLAMaster.getTableName()}]
       SET KPIStatus = 'Delayed'
@@ -96,7 +152,7 @@ exports.getAllSLAMasters = async (req, res) => {
       `,
       { type: SLAMaster.sequelize.QueryTypes.UPDATE }
     );
-    
+
     const page = Math.max(1, parseInt(req.query.page, 10) || 1);
     const limit = Math.max(1, parseInt(req.query.limit, 10) || 10);
     const offset = (page - 1) * limit;
@@ -307,12 +363,12 @@ exports.getAllSLAMasters = async (req, res) => {
     // Two-step paginated fetch (guarantees exact OFFSET/FETCH pagination in SQL Server)
     const searchIncludes = hasSearch
       ? [
-          { model: TicketSubCategoryMaster, as: 'subCategory', attributes: [] },
-          { model: TicketIssueTypeMaster, as: 'issueType', attributes: [] },
-          { model: EmployeeMaster, as: 'itResource', attributes: [] },
-          { model: EmployeeMaster, as: 'raisedByEmployee', attributes: [] },
-          { model: LocationMaster, as: 'location', attributes: [] },
-        ]
+        { model: TicketSubCategoryMaster, as: 'subCategory', attributes: [] },
+        { model: TicketIssueTypeMaster, as: 'issueType', attributes: [] },
+        { model: EmployeeMaster, as: 'itResource', attributes: [] },
+        { model: EmployeeMaster, as: 'raisedByEmployee', attributes: [] },
+        { model: LocationMaster, as: 'location', attributes: [] },
+      ]
       : [];
 
     const { count, rows: idRows } = await SLAMaster.findAndCountAll({
@@ -332,30 +388,30 @@ exports.getAllSLAMasters = async (req, res) => {
       pageIds.length === 0
         ? []
         : await SLAMaster.findAll({
-            where: { id: { [Op.in]: pageIds } },
-            include: [
-              { model: TicketCategoryMaster, as: 'category', attributes: ['id', 'categoryName'] },
-              { model: TicketSubCategoryMaster, as: 'subCategory', attributes: ['id', 'subCategoryName'] },
-              { model: TicketIssueTypeMaster, as: 'issueType', attributes: ['id', 'issueTypeName'] },
-              { model: EmployeeMaster, as: 'itResource', attributes: ['id', 'employeeName', 'employeeCode'] },
-              { model: EmployeeMaster, as: 'raisedByEmployee', attributes: ['id', 'employeeName', 'employeeCode'] },
-              { model: LocationMaster, as: 'location', attributes: ['id', 'locationName', 'locationCode', 'locationShortName'] },
-              {
-                model: TicketActivityLog,
-                as: 'activityLogs',
-                separate: true,
-                order: [['CreatedAt', 'ASC']],
-                include: [
-                  {
-                    model: EmployeeMaster,
-                    as: 'actor',
-                    attributes: ['id', 'employeeName', 'employeeCode'],
-                  },
-                ],
-              },
-            ],
-            order: [['id', 'DESC']],
-          });
+          where: { id: { [Op.in]: pageIds } },
+          include: [
+            { model: TicketCategoryMaster, as: 'category', attributes: ['id', 'categoryName'] },
+            { model: TicketSubCategoryMaster, as: 'subCategory', attributes: ['id', 'subCategoryName'] },
+            { model: TicketIssueTypeMaster, as: 'issueType', attributes: ['id', 'issueTypeName'] },
+            { model: EmployeeMaster, as: 'itResource', attributes: ['id', 'employeeName', 'employeeCode'] },
+            { model: EmployeeMaster, as: 'raisedByEmployee', attributes: ['id', 'employeeName', 'employeeCode'] },
+            { model: LocationMaster, as: 'location', attributes: ['id', 'locationName', 'locationCode', 'locationShortName'] },
+            {
+              model: TicketActivityLog,
+              as: 'activityLogs',
+              separate: true,
+              order: [['CreatedAt', 'ASC']],
+              include: [
+                {
+                  model: EmployeeMaster,
+                  as: 'actor',
+                  attributes: ['id', 'employeeName', 'employeeCode'],
+                },
+              ],
+            },
+          ],
+          order: [['id', 'DESC']],
+        });
     const totalPages = Math.ceil(count / limit);
 
     // Quick summary counts scoped to the currently active tab ('my' | 'assigned' | 'others')
@@ -812,7 +868,11 @@ exports.updateSLAMaster = async (req, res) => {
     if (logText) {
       await TicketActivityLog.create({
         ticketId: record.id,
-        actionBy: actorId,
+        // actionBy: actorId,
+        actionBy: req.body.actionBy || req.body.updatedBy || req.body.approvedBy
+          ? Number(req.body.actionBy || req.body.updatedBy || req.body.approvedBy)
+          : null,
+
         actionRole: logRole,
         statusSnapshot: record.status,
         kpiSnapshot: record.KPIStatus,

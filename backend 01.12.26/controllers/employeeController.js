@@ -103,6 +103,45 @@ exports.getEmployeeById = async (req, res) => {
   }
 };
 
+// Get employee by ID new 26.12.26 or Employee Code
+exports.getEmployeeByIdNew = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const isNumericId = /^\d+$/.test(id) && !id.startsWith('0');
+
+    const employee = await EmployeeMaster.findOne({
+      where: isNumericId
+        ? { [Op.or]: [{ id: Number(id) }, { employeeCode: id }] }
+        : { employeeCode: id },
+      include: [
+        { model: LocationMaster, as: 'location' },
+        { model: DepartmentMaster, as: 'department' },
+        { model: DesignationMaster, as: 'designation' },
+      ],
+    });
+
+    if (!employee) {
+      return res.status(404).json({
+        success: false,
+        message: 'Employee not found',
+      });
+    }
+
+    res.json({
+      success: true,
+      data: employee,
+    });
+  } catch (error) {
+    console.error('Error in getEmployeeById:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching employee',
+      error: error.message,
+    });
+  }
+};
+
+
 // Get employee by code
 exports.getEmployeeByCode = async (req, res) => {
   try {

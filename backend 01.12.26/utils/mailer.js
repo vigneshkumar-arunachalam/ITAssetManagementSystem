@@ -1,0 +1,83 @@
+const nodemailer = require('nodemailer');
+
+const transporter = nodemailer.createTransport({
+  host: process.env.SMTP_HOST || 'smtp.office365.com',
+  port: Number(process.env.SMTP_PORT || 587),
+  secure: false, // false for port 587 (STARTTLS)
+  auth: {
+    user: process.env.SMTP_USER,
+    pass: process.env.SMTP_PASS,
+  },
+  tls: {
+    ciphers: 'SSLv3',
+    rejectUnauthorized: false,
+  },
+});
+
+const priorityMap = { 1: 'High', 2: 'Medium', 3: 'Low' };
+
+async function sendTicketCreatedEmails({ ticket, raiser, assignee, category, subCategory, issueType, location }) {
+  try {
+    const ticketNo = ticket.ticketNumber || `TKT-${ticket.id}`;
+    const priorityText = priorityMap[ticket.ITPriorityId] || 'Medium';
+    const slaDateText = ticket.ITClosingDate ? String(ticket.ITClosingDate).slice(0, 10) : '—';
+    const issueSummary =
+      issueType?.issueTypeName || ticket.generalRequirement || ticket.remark || 'IT Support Request';
+
+    const detailsTable = `
+      <table style="border-collapse:collapse;width:100%;max-width:600px;font-family:Arial,sans-serif;font-size:13px;">
+        <tr><td style="padding:8px;border:1px solid #ddd;background:#f8fafc;font-weight:bold;">Ticket ID</td><td style="padding:8px;border:1px solid #ddd;">${ticketNo}</td></tr>
+        <tr><td style="padding:8px;border:1px solid #ddd;background:#f8fafc;font-weight:bold;">Category</td><td style="padding:8px;border:1px solid #ddd;">${category?.categoryName || '—'}${subCategory?.subCategoryName ? ` / ${subCategory.subCategoryName}` : ''}</td></tr>
+        <tr><td style="padding:8px;border:1px solid #ddd;background:#f8fafc;font-weight:bold;">Issue / Subject</td><td style="padding:8px;border:1px solid #ddd;">${issueSummary}</td></tr>
+        <tr><td style="padding:8px;border:1px solid #ddd;background:#f8fafc;font-weight:bold;">Remarks</td><td style="padding:8px;border:1px solid #ddd;">${ticket.remark || ticket.generalRequirement || '—'}</td></tr>
+        <tr><td style="padding:8px;border:1px solid #ddd;background:#f8fafc;font-weight:bold;">Priority</td><td style="padding:8px;border:1px solid #ddd;">${priorityText}</td></tr>
+        <tr><td style="padding:8px;border:1px solid #ddd;background:#f8fafc;font-weight:bold;">Location</td><td style="padding:8px;border:1px solid #ddd;">${location?.locationName || '—'}</td></tr>
+        <tr><td style="padding:8px;border:1px solid #ddd;background:#f8fafc;font-weight:bold;">SLA Closing Date</td><td style="padding:8px;border:1px solid #ddd;">${slaDateText}</td></tr>
+        <tr><td style="padding:8px;border:1px solid #ddd;background:#f8fafc;font-weight:bold;">Raised By</td><td style="padding:8px;border:1px solid #ddd;">${raiser?.employeeName || '—'} (${raiser?.employeeCode || ''})</td></tr>
+        <tr><td style="padding:8px;border:1px solid #ddd;background:#f8fafc;font-weight:bold;">Assigned IT Engineer</td><td style="padding:8px;border:1px solid #ddd;">${assignee?.employeeName || 'Unassigned'}</td></tr>
+      </table>
+    `;
+
+    const mailTasks = [];
+
+    // 1. Email to Ticket Raiser
+    if (raiser?.email) {
+      mailTasks.push(
+        transporter.sendMail({
+          from: `"CACPL IT Helpdesk" <${process.env.SMTP_USER}>`,
+          to: raiser.email,
+          subject: `[IT Helpdesk] Ticket Created: ${ticketNo} - ${issueSummary}`,
+          html: `
+            <p style="font-family:Arial,sans-serif;font-size:14px;">Dear <strong>${raiser.employeeName}</strong>,</p>
+            <p style="font-family:Arial,sans-serif;font-size:13px;">Your IT Helpdesk ticket has been logged and assigned to <strong>${assignee?.employeeName || 'the IT Team'}</strong>.</p>
+            ${detailsTable}
+            <p style="font-family:Arial,sans-serif;font-size:12px;color:#64748b;margin-top:16px;">This is an automated notification from CACPL IT Helpdesk.</p>
+          `,
+        })
+      );
+    }
+
+    // 2. Email to Assigned IT Engineer
+    if (assignee?.email) {
+      mailTasks.push(
+        transporter.sendMail({
+          from: `"CACPL IT Helpdesk" <${process.env.SMTP_USER}>`,
+          to: assignee.email,
+          subject: `[Action Required] New Ticket Assigned: ${ticketNo} (${priorityText})`,
+          html: `
+            <p style="font-family:Arial,sans-serif;font-size:14px;">Dear <strong>${assignee.employeeName}</strong>,</p>
+            <p style="font-family:Arial,sans-serif;font-size:13px;">A new IT Helpdesk ticket has been assigned to you. Please resolve it on or before <strong>${slaDateText}</strong>.</p>
+            ${detailsTable}
+            <p style="font-family:Arial,sans-serif;font-size:12px;color:#64748b;margin-top:16px;">Please update the ticket status in the IT Helpdesk portal.</p>
+          `,
+        })
+      );
+    }
+
+    await Promise.allSettled(mailTasks);
+  } catch (err) {
+    console.error('Error sending ticket creation email:', err.message);
+  }
+}
+
+module.exports = { sendTicketCreatedEmails };

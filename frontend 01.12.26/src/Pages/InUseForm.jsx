@@ -4,6 +4,7 @@ import { useAssetTransfers } from '../context/AssetTransferContext';
 import axios from 'axios';
 import API_URLS from '../config/api';
 import SearchableDropdown from '../Components/SearchableDropdown';
+import { showAlert } from '../utils/swalService';
 
 export default function InUseForm() {
   const { id } = useParams();
@@ -65,7 +66,7 @@ export default function InUseForm() {
         setConditions(c.data.data || []);
       } catch (err) {
         console.error('❌ Failed to load master data:', err);
-        alert('Failed to load master data');
+        // alert('Failed to load master data');
       } finally {
         setMasterLoading(false);
       }
@@ -118,13 +119,13 @@ export default function InUseForm() {
             sourceLocationId: t.sourceLocationId
               ? String(t.sourceLocationId)
               : t.asset?.locationId
-              ? String(t.asset.locationId)
-              : '',
+                ? String(t.asset.locationId)
+                : '',
             sourceDepartmentId: t.sourceDepartmentId
               ? String(t.sourceDepartmentId)
               : t.asset?.departmentId
-              ? String(t.asset.departmentId)
-              : '',
+                ? String(t.asset.departmentId)
+                : '',
 
             assetConditionId: t.assetConditionId ? String(t.assetConditionId) : '',
             remarks: t.remarks || ''
@@ -199,7 +200,9 @@ export default function InUseForm() {
     e.preventDefault();
 
     if (!formData.inUseFromDate) {
-      alert('In-use From Date is required');
+
+      showAlert.warning('In-use From Date is required');
+
       return;
     }
 
@@ -233,16 +236,24 @@ export default function InUseForm() {
       }
 
       setLoading(false);
-      alert(
-        `✅ ${successCount} in-use record(s) created${failCount ? `, ❌ ${failCount} failed` : ''}`
-      );
+
+      const msg = `${successCount} in-use record(s) created${failCount ? `, ${failCount} failed` : ''}.`;
+
+      if (failCount > 0 && successCount > 0) {
+        showAlert.warning(msg, 'Partial In-Use Update');
+      } else if (failCount > 0) {
+        showAlert.error(msg, 'In-Use Update Failed');
+      } else {
+        showAlert.success(msg);
+      }
       navigate('/in-use');
       return;
     }
 
     if (!formData.assetId) {
       setLoading(false);
-      alert('Please select an asset');
+
+      showAlert.warning('Please select an asset');
       return;
     }
 
@@ -254,10 +265,12 @@ export default function InUseForm() {
     setLoading(false);
 
     if (res.success) {
-      alert(isEditing ? '✅ In-use record updated' : '✅ In-use record created');
+    
+      showAlert.success(isEditing ? '✅ In-use record updated' : '✅ In-use record created');
+
       navigate('/in-use');
     } else {
-      alert(res.error || 'Failed to save in-use record');
+      showAlert.error(res.error || 'Failed to save in-use record');
     }
   };
 
@@ -271,8 +284,8 @@ export default function InUseForm() {
         {isEditing
           ? '✏️ Edit In-use'
           : isBulkMode
-          ? `➕ Mark ${selectedAssets.length} Asset(s) as In-use`
-          : '➕ Add In-use'}
+            ? `➕ Mark ${selectedAssets.length} Asset(s) as In-use`
+            : '➕ Add In-use'}
       </h1>
 
       {isBulkMode && selectedAssets.length > 0 && (
@@ -444,10 +457,10 @@ export default function InUseForm() {
             {loading
               ? 'Saving...'
               : isEditing
-              ? 'Update In-use'
-              : isBulkMode
-              ? `Mark ${selectedAssets.length} Asset(s) as In-use`
-              : 'Create In-use Record'}
+                ? 'Update In-use'
+                : isBulkMode
+                  ? `Mark ${selectedAssets.length} Asset(s) as In-use`
+                  : 'Create In-use Record'}
           </button>
         </div>
       </form>

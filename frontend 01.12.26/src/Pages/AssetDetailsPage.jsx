@@ -4,6 +4,7 @@ import { useAssets } from '../context/AssetContext';
 import axios from 'axios';               // ✅ ADD THIS
 import API_URLS from '../config/api';    // ✅ ADD THIS
 import * as XLSX from 'xlsx';
+import { showAlert } from '../utils/swalService';
 
 export default function AssetDetailsPage() {
   const {
@@ -162,14 +163,14 @@ export default function AssetDetailsPage() {
 
       if (response.data.success) {
         console.log("Upload result errors:", response.data.errors);
-        alert(response.data.message);
+        showAlert.error(response.data.message);
         await loadAssets();
       } else {
-        alert(response.data.message || 'Upload failed');
+        showAlert.error(response.data.message || 'Upload failed');
       }
     } catch (err) {
       console.error(err);
-      alert(err.response?.data?.message || 'Error uploading file');
+      showAlert.error(err.response?.data?.message || 'Error uploading file');
     } finally {
       setIsUploading(false);
       e.target.value = null; // Reset input
@@ -193,9 +194,9 @@ export default function AssetDetailsPage() {
       if (result.success) {
         setSelectedAssetIds([]);
         await loadAssets();
-        alert(`${result.deletedCount} asset(s) deleted successfully`);
+        showAlert.success(`${result.deletedCount} asset(s) deleted successfully`);
       } else {
-        alert(result.error || 'Failed to delete assets');
+        showAlert.error(result.error || 'Failed to delete assets');
       }
       return;
     }
@@ -240,9 +241,9 @@ export default function AssetDetailsPage() {
 
     if (result.success) {
       await loadAssets();
-      alert('Asset deleted successfully');
+      showAlert.success('Asset deleted successfully');
     } else {
-      alert(result.error || 'Failed to delete asset');
+      showAlert.error(result.error || 'Failed to delete asset');
     }
   };
 
@@ -326,7 +327,7 @@ export default function AssetDetailsPage() {
 
       const allAssets = response.data?.data ?? [];
       if (!Array.isArray(allAssets) || allAssets.length === 0) {
-        alert('No assets found to export.');
+        showAlert.warning('No assets found to export.');
         return;
       }
 
@@ -379,7 +380,7 @@ export default function AssetDetailsPage() {
       XLSX.writeFile(workbook, `Asset_Master_Report_${new Date().toISOString().slice(0, 10)}.xlsx`);
     } catch (err) {
       console.error('Asset export failed:', err);
-      alert('Failed to export Asset Master report.');
+      showAlert.error('Failed to export Asset Master report.');
     } finally {
       setIsExporting(false);
     }

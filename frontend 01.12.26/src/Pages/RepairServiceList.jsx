@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAssetTransfers } from '../context/AssetTransferContext';
+import { showAlert } from '../utils/swalService';
 
 export default function RepairServiceList() {
   const {
@@ -33,6 +34,11 @@ export default function RepairServiceList() {
     );
   };
 
+  const formatDate = (dateStr) => {
+  if (!dateStr) return '-';
+  return dateStr.split('T')[0].split('-').reverse().join('-');
+};
+
   const toggleSelectAll = () => {
     const filteredIds = filteredTransfers.map((t) => t.id);
     if (allFilteredSelected) {
@@ -59,8 +65,8 @@ export default function RepairServiceList() {
 
     if (result.success) {
       setSelectedTransferIds([]);
-      alert(`${result.deletedCount} repair record(s) deleted`);
-    } else alert(result.error || 'Failed to delete records');
+      showAlert.warning(`${result.deletedCount} repair record(s) deleted`);
+    } else showAlert.error(result.error || 'Failed to delete records');
   };
 
   const handleDelete = async (id) => {
@@ -68,7 +74,7 @@ export default function RepairServiceList() {
     setIsDeleting(true);
     const result = await deleteTransfer(id);
     setIsDeleting(false);
-    if (!result.success) alert(result.error || 'Failed to delete');
+    if (!result.success) showAlert.error(result.error || 'Failed to delete');
   };
 
   const handleSearch = (value) => {
@@ -186,7 +192,7 @@ export default function RepairServiceList() {
   </td>
   <td>{t.asset?.assetID || t.assetId || 'N/A'}</td>
   <td>{t.assetName || '-'}</td>
-  <td>{t.transferDate || '-'}</td>
+  <td>{formatDate(t.transferDate) || '-'}</td>
   <td>{t.assetIssue || '-'}</td>
   <td>{t.actionTaken || '-'}</td>
   <td>{t.vendorName || '-'}</td>

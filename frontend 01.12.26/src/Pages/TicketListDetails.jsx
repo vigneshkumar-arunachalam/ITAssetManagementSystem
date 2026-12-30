@@ -14,6 +14,7 @@ import {
   calculateKPIStatus,
   EXPORT_COLUMNS,
 } from '../Components/helpdesk/helpdeskUtils';
+import { showAlert } from '../utils/swalService';
 
 export default function TicketListDetails() {
   const loggedInId = String(localStorage.getItem('employeeID') || '');
@@ -199,7 +200,7 @@ export default function TicketListDetails() {
 
       const exportData = response.data?.data ?? [];
       if (!Array.isArray(exportData) || exportData.length === 0) {
-        alert('No tickets available to export for the selected filters.');
+        showAlert.warning('No tickets available to export for the selected filters.');
         return;
       }
 
@@ -219,7 +220,8 @@ export default function TicketListDetails() {
       XLSX.writeFile(workbook, `Helpdesk_Report_${activeTab}_${new Date().toISOString().slice(0, 10)}.xlsx`);
     } catch (err) {
       console.error('Export failed:', err);
-      alert('Failed to export Helpdesk report.');
+      showAlert.warning('Failed to export Helpdesk report.');
+      
     } finally {
       setIsExporting(false);
     }
@@ -248,7 +250,7 @@ export default function TicketListDetails() {
       setStatusModalTicket(null);
       setRefreshTrigger((prev) => prev + 1);
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to update ticket status.');
+      showAlert.error(err.response?.data?.message || 'Failed to update ticket status.');
     }
   };
 
@@ -265,7 +267,7 @@ export default function TicketListDetails() {
     e.preventDefault();
     if (!approveModalTicket) return;
     try {
-      await axios.put(`${API_URLS.getpostSLAMasters}/${approveModalTicket.id}/approve`, {
+      await axios.put(`${API_URLS.getpostSLAMasters}/${approveModalTicket.id}`, {
         ...approveForm,
         approvedBy: Number(loggedInId),
         actionRole: 'IT Head',
@@ -273,7 +275,7 @@ export default function TicketListDetails() {
       setApproveModalTicket(null);
       setRefreshTrigger((prev) => prev + 1);
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to submit IT Head approval.');
+      showAlert.error(err.response?.data?.message || 'Failed to submit IT Head approval.');
     }
   };
 
@@ -297,7 +299,7 @@ export default function TicketListDetails() {
       setDeleteRemark('');
       setRefreshTrigger((prev) => prev + 1);
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to delete ticket.');
+      showAlert.errorlert(err.response?.data?.message || 'Failed to delete ticket.');
     }
   };
 
@@ -314,7 +316,7 @@ export default function TicketListDetails() {
     e.preventDefault();
     if (!userCloseModalTicket) return;
     try {
-      await axios.put(`${API_URLS.getpostSLAMasters}/${userCloseModalTicket.id}/user-close`, {
+      await axios.put(`${API_URLS.getpostSLAMasters}/${userCloseModalTicket.id}`, {
         status: userCloseForm.actionType === 'Closed' ? 'Closed' : 'Concern',
         userDescription: userCloseForm.actionType === 'Closed' ? userCloseForm.comment.trim() : undefined,
         raiseConcern: userCloseForm.actionType !== 'Closed' ? userCloseForm.comment.trim() : undefined,
@@ -324,7 +326,7 @@ export default function TicketListDetails() {
       setUserCloseModalTicket(null);
       setRefreshTrigger((prev) => prev + 1);
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to update ticket confirmation.');
+      showAlert.error(err.response?.data?.message || 'Failed to update ticket confirmation.');
     }
   };
 
@@ -354,7 +356,7 @@ export default function TicketListDetails() {
       setReassignForm({ newITResourceId: '', remarks: '' });
       setRefreshTrigger((prev) => prev + 1);
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to reassign ticket.');
+      showAlert.error(err.response?.data?.message || 'Failed to reassign ticket.');
     } finally {
       setIsReassigning(false);
     }

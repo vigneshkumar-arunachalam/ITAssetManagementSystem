@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAssetTransfers } from '../context/AssetTransferContext';
+import { showAlert } from '../utils/swalService';
 
 export default function IdleList() {
   const {
@@ -65,8 +66,8 @@ export default function IdleList() {
 
     if (result.success) {
       setSelectedTransferIds([]);
-      alert(`${result.deletedCount} record(s) deleted`);
-    } else alert(result.error || 'Failed to delete');
+      showAlert.success(`${result.deletedCount} record(s) deleted`);
+    } else showAlert.error(result.error || 'Failed to delete');
   };
 
   const handleDelete = async (id) => {
@@ -74,12 +75,16 @@ export default function IdleList() {
     setIsDeleting(true);
     const result = await deleteTransfer(id);
     setIsDeleting(false);
-    if (!result.success) alert(result.error || 'Failed to delete');
+    if (!result.success) showAlert.error(result.error || 'Failed to delete');
   };
 
   const handleSearch = (value) => {
     setSearchTerm(value);
     setCurrentPage(1);
+  };
+  const formatDate = (dateStr) => {
+    if (!dateStr) return '-';
+    return dateStr.split('T')[0].split('-').reverse().join('-');
   };
 
   const handlePageChange = (newPage) => {
@@ -189,7 +194,8 @@ export default function IdleList() {
                   </td>
                   <td>{t.asset?.assetID || t.assetId || 'N/A'}</td>
                   <td>{t.assetName || '-'}</td>
-                  <td>{t.idleFromDate || t.transferDate || '-'}</td>
+
+                  <td>{formatDate(t.idleFromDate || t.transferDate)}</td>
                   <td>{t.sourceLocation?.locationName || '-'}</td>
                   <td>{t.assetCondition?.assetconditionName || '-'}</td>
                   <td>{t.remarks || '-'}</td>

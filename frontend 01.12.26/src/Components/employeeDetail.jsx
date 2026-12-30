@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import axios from 'axios';
 import API_URLS from '../config/api';
+import { showAlert } from "../utils/swalService";
 
 // console.log("Using API URL:", API_URLS.employees);
 
@@ -57,6 +58,7 @@ export default function EmployeeDetailPage() {
             setError(null);
         } catch (err) {
             setError('Error loading dropdown data: ' + err.message);
+            console.log(error)
         } finally {
             setLoading(false);
         }
@@ -120,14 +122,14 @@ export default function EmployeeDetailPage() {
             });
 
             if (response.ok) {
-                alert(isEditing ? "Employee updated successfully!" : "Employee added successfully!");
+                showAlert.success(isEditing ? "Employee updated successfully!" : "Employee added successfully!");
                 setIsModalOpen(false);
                 setEditingId(null);
                 setFormData(initialFormData);
                 fetchAssets(currentPage);
             } else {
                 const result = await response.json();
-                alert(result.message || "Failed to save employee.");
+                showAlert.error(result.message || "Failed to save employee.");
             }
         } catch (error) {
             console.error("Error processing form submission:", error);
@@ -170,14 +172,14 @@ export default function EmployeeDetailPage() {
             const resData = await response.json();
 
             if (response.ok) {
-                alert("Employee deleted successfully!");
+                showAlert.success("Employee deleted successfully!");
                 fetchAssets(currentPage);
             } else {
-                alert(`Failed to delete: ${resData.message || "Unknown error"}`);
+                showAlert.error(`Failed to delete: ${resData.message || "Unknown error"}`);
             }
         } catch (error) {
             console.error("Error Deleting Data:", error);
-            alert("An error occurred while deleting the employee.");
+            showAlert.error("An error occurred while deleting the employee.");
         }
     };
 

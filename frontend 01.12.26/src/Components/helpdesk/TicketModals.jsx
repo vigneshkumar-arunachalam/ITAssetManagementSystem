@@ -75,8 +75,10 @@ export default function TicketModals({
                 }}
                 className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
               >
+                <option value="" disabled>Select</option>
                 {STATUS_OPTIONS.filter((s) => s !== 'Closed' && s !== 'Concern').map((st) => (
-                  <option key={st} value={st}>
+                
+                 <option key={st} value={st}>
                     {st}
                   </option>
                 ))}
@@ -154,6 +156,8 @@ export default function TicketModals({
                 }
                 className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
               >
+                 <option value="" disabled>Select</option>
+
                 {KPI_OPTIONS.map((k) => (
                   <option key={k} value={k}>
                     {k}
@@ -265,8 +269,9 @@ export default function TicketModals({
                 }
                 className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm"
               >
-                <option value="Closed">Accept & Close Ticket</option>
-                <option value="Raise Concern">Issue Not Resolved — Raise Concern</option>
+                <option value="Closed">Select</option>
+                <option value="Closed">Close Ticket</option>
+                <option value="Raise Concern">Raise Concern</option>
               </select>
             </div>
 
@@ -460,7 +465,8 @@ export default function TicketModals({
                       <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-1.5">
                           <span className="font-semibold text-gray-800">
-                            {log.actor?.employeeName || 'System'}
+                            
+                            {log.actor?.employeeName || 'Admin'}
                           </span>
                           <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-medium text-blue-700">
                             {log.actionRole}

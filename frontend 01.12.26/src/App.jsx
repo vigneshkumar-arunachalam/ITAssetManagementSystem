@@ -3,9 +3,10 @@ import { BrowserRouter as Router, Routes, Route, Outlet, Navigate, useNavigate }
 import { ChevronDown, CircleUserRound, LogOut } from 'lucide-react';
 import Login from './Pages/Login';
 import Sidebar from './Components/Sidebar';
+import SwalAlertHost from './Components/SwalAlert';
 import AssetDetailsPage from './Pages/AssetDetailsPage';
 import PurchaseOrder from './Components/PurchaseOrder';
-import AssetTestPage from './Components/AssetTest';
+
 import EmployeeDetailPage from './Components/employeeDetail';
 import AssetForm from './Pages/AssetForm';
 import IdleList from './Pages/IdleList';
@@ -43,7 +44,8 @@ import AssetHandoverForm from './Pages/AssetHandoverForm';
 
 import AssetTakeoverForm from './Pages/AssetTakeoverForm';
 
-import CreateTicket from './Components/CreateTicket';
+// import CreateTicket from './Components/CreateTicket';
+import CreateTicket from './Pages/CreateTicket';
 
 import HelpdeskDashboard from './Pages/HelpdeskDashboard';
 
@@ -168,8 +170,11 @@ function MainLayout() {
 
 function App() {
   return (
+    
     <Router>
+      <SwalAlertHost />
       <Routes>
+        
         <Route path="/" element={<Login />} />
 
         <Route element={<MainLayout />}>
@@ -364,7 +369,7 @@ function App() {
           <Route path="/ticketlist" element={<Navigate to="/ithelpdesk" replace />} />
    
           <Route path="/purchase-orders" element={<PurchaseOrder />} />
-          <Route path="/asset-test" element={<AssetTestPage />} />
+       
           <Route path="/employeedetails" element={<EmployeeDetailPage />} />
           <Route path="/spare-master" element={<SpareMaster />} />
       <Route path="/vendor-master" element={<VendorMaster />} />

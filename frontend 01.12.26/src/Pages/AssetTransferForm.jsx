@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAssetTransfers } from '../context/AssetTransferContext';
 import axios from 'axios';
 import API_URLS from '../config/api';
 import SearchableDropdown from '../Components/SearchableDropdown';
+import { showAlert, showBatchResult } from '../utils/swalService';
 
 export default function AssetTransferForm() {
   const { id } = useParams();
@@ -14,9 +15,12 @@ export default function AssetTransferForm() {
 
   const selectedIdsParam = searchParams.get('selected');
   const typeFromUrl = searchParams.get('type') || 'Transfer';
-  const selectedIds = selectedIdsParam
-    ? selectedIdsParam.split(',').map(s => s.trim()).filter(Boolean)
-    : [];
+  const selectedIds = useMemo(
+    () => selectedIdsParam
+      ? selectedIdsParam.split(',').map(s => s.trim()).filter(Boolean)
+      : [],
+    [selectedIdsParam]
+  );
   const isBulkMode = !isEditing && selectedIds.length > 0;
 
   const [loading, setLoading] = useState(false);
@@ -46,26 +50,36 @@ export default function AssetTransferForm() {
     const load = async () => {
       try {
         const [a, e, l, d, c] = await Promise.all([
-          axios.get(`${API_URLS.assets}/all`),
+          isBulkMode
+            ? Promise.all(
+              selectedIds.map(assetId =>
+                axios.get(`${API_URLS.assets}/${encodeURIComponent(assetId)}`)
+              )
+            )
+            : axios.get(`${API_URLS.assets}/all`),
           axios.get(API_URLS.employeesDropdown),
           axios.get(API_URLS.locations),
           axios.get(API_URLS.departments),
           axios.get(API_URLS.assetconditions)
         ]);
-        setAssets(a.data.data || []);
+        setAssets(
+          isBulkMode
+            ? a.map(response => response.data.data).filter(Boolean)
+            : a.data.data || []
+        );
         setEmployees(e.data.data || []);
         setLocations(l.data.data || []);
         setDepartments(d.data.data || []);
         setConditions(c.data.data || []);
       } catch (err) {
         console.error('❌ Failed to load master data:', err);
-        alert('Failed to load master data');
+        // alert('Failed to load master data');
       } finally {
         setMasterLoading(false);
       }
     };
     load();
-  }, []);
+  }, [isBulkMode, selectedIds]);
 
   // Prefill from URL-selected assets
   useEffect(() => {
@@ -83,8 +97,7 @@ export default function AssetTransferForm() {
       assetName: `${first.brand || ''} ${first.model || ''}`.trim() || first.assetID,
       sourceDepartmentId: first.departmentId ? String(first.departmentId) : ''
     }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [assets, isBulkMode, selectedIds.join(',')]);
+  }, [assets, isBulkMode, selectedIds]);
 
   // Load existing transfer in edit mode
   useEffect(() => {
@@ -183,7 +196,8 @@ export default function AssetTransferForm() {
     e.preventDefault();
 
     if (!formData.transferDate) {
-      alert('Transfer date is required');
+
+      showAlert.warning('Transfer date is required');
       return;
     }
 
@@ -215,7 +229,9 @@ export default function AssetTransferForm() {
       }
 
       setLoading(false);
-      alert(`✅ ${successCount} transfer(s) created${failCount ? `, ❌ ${failCount} failed` : ''}`);
+      // alert(`✅ ${successCount} transfer(s) created${failCount ? `, ❌ ${failCount} failed` : ''}`);
+
+      showBatchResult('asset transfer', successCount, failCount);
       navigate('/asset-transfers');
       return;
     }
@@ -223,7 +239,7 @@ export default function AssetTransferForm() {
     // Single mode
     if (!formData.assetId) {
       setLoading(false);
-      alert('Please select an asset');
+      showAlert.warning('Please select an asset');
       return;
     }
 
@@ -235,10 +251,10 @@ export default function AssetTransferForm() {
     setLoading(false);
 
     if (res.success) {
-      alert(isEditing ? '✅ Transfer updated' : '✅ Transfer created');
+      showAlert.success(isEditing ? '✅ Transfer updated' : '✅ Transfer created');
       navigate('/asset-transfers');
     } else {
-      alert(res.error || 'Failed to save transfer');
+      showAlert.error(res.error || 'Failed to save transfer');
     }
   };
 
@@ -443,7 +459,7 @@ export default function AssetTransferForm() {
 }
 
 const styles = {
-  page: { padding: 8,  margin: '0 auto' },
+  page: { padding: 8, margin: '0 auto' },
   title: { fontSize: 28, color: '#0f172a', marginBottom: 16 },
   banner: {
     backgroundColor: '#eff6ff',

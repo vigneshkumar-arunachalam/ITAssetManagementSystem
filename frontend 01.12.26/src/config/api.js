@@ -9,6 +9,11 @@ export const API_URLS = {
     designations: `${API_BASE_URL}/designations`,
     employeesDropdown: `${API_BASE_URL}/employees/dropdown`,
 
+  
+ //employees by empcode 
+   getEmployeeByIdNew: (code) => `${API_BASE_URL}/employees/code/${code}`,
+
+
     // ✅ Asset master data endpoints - ADD THESE
     assetstatuses: `${API_BASE_URL}/assetstatuses`,
     assetconditions: `${API_BASE_URL}/assetconditions`,

@@ -4,6 +4,7 @@ import { useAssetTransfers } from '../context/AssetTransferContext';
 import axios from 'axios';
 import API_URLS from '../config/api';
 import SearchableDropdown from '../Components/SearchableDropdown';
+import { showAlert,showBatchResult } from '../utils/swalService';
 
 export default function RepairServiceForm() {
   const { id } = useParams();
@@ -72,7 +73,7 @@ export default function RepairServiceForm() {
         setConditions(c.data.data || []);
       } catch (err) {
         console.error('❌ Failed to load master data:', err);
-        alert('Failed to load master data');
+        showAlert.warning('Failed to load master data');
       } finally {
         setMasterLoading(false);
       }
@@ -190,7 +191,7 @@ export default function RepairServiceForm() {
     e.preventDefault();
 
     if (!formData.transferDate) {
-      alert('Repair date is required');
+      showAlert.warning('Repair date is required');
       return;
     }
 
@@ -232,16 +233,15 @@ export default function RepairServiceForm() {
       }
 
       setLoading(false);
-      alert(
-        `✅ ${successCount} repair record(s) created${failCount ? `, ❌ ${failCount} failed` : ''}`
-      );
+     
+      showBatchResult('Repair', successCount, failCount);
       navigate('/repair-service');
       return;
     }
 
     if (!formData.assetId) {
       setLoading(false);
-      alert('Please select an asset');
+      showAlert.warning('Please select an asset');
       return;
     }
 
@@ -253,10 +253,10 @@ export default function RepairServiceForm() {
     setLoading(false);
 
     if (res.success) {
-      alert(isEditing ? '✅ Repair updated' : '✅ Repair record created');
+      showAlert.success(isEditing ? '✅ Repair updated' : '✅ Repair record created');
       navigate('/repair-service');
     } else {
-      alert(res.error || 'Failed to save repair record');
+      showAlert.error(res.error || 'Failed to save repair record');
     }
   };
 

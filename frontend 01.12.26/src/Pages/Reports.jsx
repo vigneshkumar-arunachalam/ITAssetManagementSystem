@@ -3,6 +3,7 @@ import axios from 'axios';
 import API_URLS from '../config/api';
 import { exportToExcel } from '../utils/exportExcel';
 import { exportToPDF } from '../utils/exportPDF';
+import { showAlert } from '../utils/swalService';
 
 const REPORT_FETCH_LIMIT = 500;
 
@@ -471,7 +472,7 @@ export default function Reports() {
             exportToExcel(cleanRows, report.title.replace(/\s+/g, '_'), report.title);
         } catch (err) {
             console.error('❌ Excel export error:', err);
-            alert('Failed to export Excel: ' + err.message);
+            showAlert.error('Failed to export Excel: ' + err.message);
         } finally {
             setLoadingKey(null);
         }
@@ -489,7 +490,7 @@ export default function Reports() {
             });
         } catch (err) {
             console.error('❌ PDF export error:', err);
-            alert('Failed to export PDF: ' + err.message);
+            showAlert.error('Failed to export PDF: ' + err.message);
         } finally {
             setLoadingKey(null);
         }

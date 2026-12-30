@@ -54,6 +54,10 @@ export default function WriteOffList() {
       return [...next];
     });
   };
+  const formatDate = (dateStr) => {
+  if (!dateStr) return '-';
+  return dateStr.split('T')[0].split('-').reverse().join('-');
+};
 
   // ✅ Revoke one record + restore the asset
   const handleRevoke = async (id) => {
@@ -222,7 +226,7 @@ export default function WriteOffList() {
                   </td>
                   <td>{t.asset?.assetID || t.assetId || 'N/A'}</td>
                   <td>{t.assetName || '-'}</td>
-                  <td>{t.transferDate || '-'}</td>
+                  <td>{formatDate(t.transferDate) || '-'}</td>
                   <td>{t.sourceDepartment?.deptName || '-'}</td>
                   <td>{t.assetCondition?.assetconditionName || '-'}</td>
                   <td>{t.remarks || '-'}</td>

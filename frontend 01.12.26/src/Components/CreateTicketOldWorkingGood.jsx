@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 import API_URLS from '../config/api';
+import SearchableIssueTypeSelect from './helpdesk/SearchableIssueTypeSelect';
 const userpriority = [{ id: '1', name: 'High' }, { id: '2', name: 'Medium' }, { id: '3', name: 'Low' }];
 //date function
 const getFormattedDate = (daysToAdd = 0) => {
@@ -151,6 +152,7 @@ export default function CreateTicket({ onSuccess, onCancel } = {}) {
           }
         );
 
+
         if (active) setSubCategoryList(response.data?.data || []);
       } catch (error) {
         console.error('Failed to fetch sub-categories:', error);
@@ -179,6 +181,7 @@ export default function CreateTicket({ onSuccess, onCancel } = {}) {
           },
 
         });
+
         if (active) setIssueTypeList(res.data?.data || []);
 
       } catch (error) {
@@ -280,26 +283,39 @@ export default function CreateTicket({ onSuccess, onCancel } = {}) {
   // handle issue type change event
   const handleIssueTypeChange = (e) => {
     const issueId = e.target.value;
-    const fullObject = issueTypeList.find((item) => String(item.id) === String(issueId)) || null;
+    const fullObject =
+      issueTypeList.find((item) => String(item.id) === String(issueId)) || null;
+
     if (!fullObject) {
-      setFormData((prev) => ({ ...prev, issueTypeId: issueId, userPriorityId: '' }));
+      setFormData((prev) => ({
+        ...prev,
+        issueTypeId: '',
+        userPriorityId: '',
+        ITPriorityId: '',
+        ITClosingDate: '',
+        
+      }));
       return;
     }
 
     const calculatedClosingDate = getFormattedDate(fullObject.ITClosingDay ?? 2);
     const matchedPriorityObj = userpriority.find(
-      (priority) => priority.name.toLowerCase() === fullObject.priority?.toLowerCase()
+      (priority) =>
+        priority.name.toLowerCase() === fullObject.priority?.toLowerCase()
     );
+
     setFormData((prev) => ({
       ...prev,
-      issueTypeId: issueId,
+      issueTypeId: String(issueId),
       userPriorityId: fullObject?.userPriorityId || '',
       ITPriorityId: matchedPriorityObj?.id || '',
       ITClosingDate: calculatedClosingDate,
-      ITResourceId: prev.ticketTypeID === '1' && prev.ITResourceId ? prev.ITResourceId
-        : (fullObject?.ITResourceId ? String(fullObject.ITResourceId) : prev.ITResourceId),
+      ITResourceId: fullObject?.ITResourceId
+        ? String(fullObject.ITResourceId)
+        : prev.ITResourceId,
     }));
   };
+
 
   const handleAssetIDChage = (e) => {
     const currentAssetId = e.target.value;
@@ -425,7 +441,7 @@ export default function CreateTicket({ onSuccess, onCancel } = {}) {
       <form onSubmit={handleSubmit} style={styles.form}>
         {/* SECTION 1: Ticket Information */}
         <div style={styles.section}>
-          <h2 style={styles.sectionTitle}>Ticket Information</h2>
+          <h2 style={styles.sectionTitle}>Ticket Information 123</h2>
           <div style={styles.grid}>
 
 
@@ -487,7 +503,7 @@ export default function CreateTicket({ onSuccess, onCancel } = {}) {
                 <label style={styles.label}>
                   Issue Type<span style={styles.mandat}>*</span>
                 </label>
-                <select style={styles.select}
+                {/* <select style={styles.select}
                   value={formData.issueTypeId || ''}
                   onChange={handleIssueTypeChange}
                 >
@@ -497,7 +513,14 @@ export default function CreateTicket({ onSuccess, onCancel } = {}) {
                       {sub.issueTypeName}
                     </option>
                   ))}
-                </select>
+                </select> */}
+                <SearchableIssueTypeSelect
+                  options={issueTypeList}
+                  value={formData.issueTypeId || ''}
+                  onChange={handleIssueTypeChange}
+                  inputStyle={styles.select}
+                  placeholder="Type to search Issue Type..."
+                />
               </div>
             )}
 
@@ -578,7 +601,7 @@ export default function CreateTicket({ onSuccess, onCancel } = {}) {
             }
 
 
-            
+
 
             {
               generalCategoryBool === false && categoryBool === true && SLAFlag === true && (
@@ -639,28 +662,38 @@ export default function CreateTicket({ onSuccess, onCancel } = {}) {
                   <label style={styles.label}>IT Resource</label>
                   <select
                     name="ITResourceId"
-                    value={formData.ITResourceId}
-
+                    value={String(formData.ITResourceId || '')}
                     onChange={(e) =>
-                      setFormData(prev => ({
+                      setFormData((prev) => ({
                         ...prev,
-                        ITResourceId: e.target.value
+                        ITResourceId: e.target.value,
                       }))
                     }
-
                     style={styles.select}
-
                   >
                     <option value="">Select IT Resource</option>
-                    {filteredITResources.map(emp => (
-                      <option key={emp.id} value={emp.id}>
-                        {emp.employeeName}({emp.employeeCode})
-                      </option>
-                    ))}
+                    {(() => {
+                      const baseList = Array.isArray(filteredITResources) ? filteredITResources : [];
+                      const assignedId = String(formData.ITResourceId || '');
+                      const hasAssigned =
+                        !assignedId || baseList.some((emp) => String(emp.id) === assignedId);
+                      const extraEmp =
+                        !hasAssigned && Array.isArray(itResourceList)
+                          ? itResourceList.find((emp) => String(emp.id) === assignedId)
+                          : null;
+                      const optionsToRender = extraEmp ? [extraEmp, ...baseList] : baseList;
+
+                      return optionsToRender.map((emp) => (
+                        <option key={emp.id} value={String(emp.id)}>
+                          {emp.employeeName}({emp.employeeCode})
+                        </option>
+                      ));
+                    })()}
                   </select>
                 </div>
               )
             }
+
 
 
             {
@@ -700,7 +733,7 @@ export default function CreateTicket({ onSuccess, onCancel } = {}) {
                   }))}
                   style={styles.select}
                 >
-                  {['Open', 'In Progress',  'Resolved', 'Closed', ].map((status) => (
+                  {['Open', 'In Progress', 'Resolved', 'Closed',].map((status) => (
                     <option key={status} value={status}>{status}</option>
                   ))}
                 </select>

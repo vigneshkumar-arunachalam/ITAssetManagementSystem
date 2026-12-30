@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
+import { showAlert } from "../utils/swalService";
 const initialFormData = {
     "assetId": "",
     "assetType": "",
@@ -113,7 +114,7 @@ export default function AssertTransferDetailPage() {
             console.log("Response data:", responseData);
 
             if (response.ok) {
-                alert(isEditing ? "Asset Transfer updated successfully!" : "Asset Transfer added successfully!");
+                showAlert.success(isEditing ? "Asset Transfer updated successfully!" : "Asset Transfer added successfully!");
 
                 // Close modal and reset form states back to blank setup
                 setIsModalOpen(false);
@@ -123,7 +124,7 @@ export default function AssertTransferDetailPage() {
                 // 4. This will now work perfectly with NO errors!
                 fetchAssets();
             } else {
-                alert("Failed to save data on server.");
+                showAlert.error("Failed to save data on server.");
             }
         } catch (error) {
             console.error("Error processing form submission:", error);
@@ -187,16 +188,16 @@ export default function AssertTransferDetailPage() {
             const resData = await response.json();
 
             if (response.ok) {
-                alert("Asset Transfer deleted successfully!");
+                showAlert.success("Asset Transfer deleted successfully!");
 
                 // 3. Update screen instantly by filtering out the deleted ID
                 setAssettransfer((prevAssets) => prevAssets.filter((assettran) => assettran.id !== id));
             } else {
-                alert(`Failed to delete: ${resData.message || "Unknown error"}`);
+                showAlert.error(`Failed to delete: ${resData.message || "Unknown error"}`);
             }
         } catch (error) {
             console.error("Error Deleting Data:", error);
-            alert("An error occurred while deleting the asset transfer.");
+            showAlert.error("An error occurred while deleting the asset transfer.");
         }
     };
 

@@ -4,6 +4,7 @@ import axios from 'axios';
 import { API_URLS } from '../config/api';
 import cacplLogo from '../assets/cacpl_logo.jpg';
 import './AssetTakeoverForm.css';   // print styles live here
+import { showAlert } from '../utils/swalService';
 
 export default function AssetHandoverForm() {
   const { id } = useParams();
@@ -18,7 +19,7 @@ export default function AssetHandoverForm() {
         if (res.data.success) setAsset(res.data.data);
       } catch (err) {
         console.error('Failed to load asset:', err);
-        alert('Failed to load asset');
+        showAlert.warning('Failed to load asset');
       } finally {
         setLoading(false);
       }

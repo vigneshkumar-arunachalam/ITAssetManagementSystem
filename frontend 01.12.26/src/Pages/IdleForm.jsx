@@ -4,6 +4,7 @@ import { useAssetTransfers } from '../context/AssetTransferContext';
 import axios from 'axios';
 import API_URLS from '../config/api';
 import SearchableDropdown from '../Components/SearchableDropdown';
+import { showAlert,showBatchResult } from '../utils/swalService';
 
 export default function IdleForm() {
   const { id } = useParams();
@@ -57,7 +58,7 @@ export default function IdleForm() {
         setConditions(c.data.data || []);
       } catch (err) {
         console.error('❌ Failed to load master data:', err);
-        alert('Failed to load master data');
+       // alert('Failed to load master data');
       } finally {
         setMasterLoading(false);
       }
@@ -155,7 +156,7 @@ export default function IdleForm() {
     e.preventDefault();
 
     if (!formData.idleFromDate) {
-      alert('Idle From Date is required');
+      showAlert.warning('Idle From Date is required');
       return;
     }
 
@@ -186,16 +187,15 @@ export default function IdleForm() {
       }
 
       setLoading(false);
-      alert(
-        `✅ ${successCount} idle record(s) created${failCount ? `, ❌ ${failCount} failed` : ''}`
-      );
+     
+      showBatchResult('Idle', successCount, failCount);
       navigate('/idle');
       return;
     }
 
     if (!formData.assetId) {
       setLoading(false);
-      alert('Please select an asset');
+      showAlert.warning('Please select an asset');
       return;
     }
 
@@ -207,10 +207,10 @@ export default function IdleForm() {
     setLoading(false);
 
     if (res.success) {
-      alert(isEditing ? '✅ Idle record updated' : '✅ Idle record created');
+      showAlert.success(isEditing ? '✅ Idle record updated' : '✅ Idle record created');
       navigate('/idle');
     } else {
-      alert(res.error || 'Failed to save idle record');
+      showAlert.error(res.error || 'Failed to save idle record');
     }
   };
 

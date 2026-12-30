@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAssetTransfers } from '../context/AssetTransferContext';
+import { showAlert } from '../utils/swalService';
 
 export default function AssetTransferList() {
   const {
@@ -70,9 +71,9 @@ export default function AssetTransferList() {
 
     if (result.success) {
       setSelectedTransferIds([]);
-      alert(`${result.deletedCount} transfer(s) deleted successfully`);
+      showAlert.success(`${result.deletedCount} transfer(s) deleted successfully`);
     } else {
-      alert(result.error || 'Failed to delete transfers');
+      showAlert.error(result.error || 'Failed to delete transfers');
     }
   };
 
@@ -87,9 +88,9 @@ export default function AssetTransferList() {
     setIsDeleting(false);
 
     if (!result.success) {
-      alert(result.error || 'Failed to delete transfer');
+      showAlert.error(result.error || 'Failed to delete transfer');
     } else {
-      alert('Transfer record deleted successfully');
+      showAlert.success('Transfer record deleted successfully');
     }
   };
 
@@ -213,7 +214,9 @@ export default function AssetTransferList() {
                   </td>
                   <td>{t.asset?.assetID || t.assetId || 'N/A'}</td>
                   <td>{t.assetName || 'Transfer Asset'}</td>
-                  <td>{t.transferDate || '-'}</td>
+                  {/* <td>{t.transferDate || '-'}</td> */}
+                  <td> {t.transferDate ? t.transferDate.split('-').reverse().join('-') : '-'}</td>
+                 
                   <td>
                     <span
                       style={{
