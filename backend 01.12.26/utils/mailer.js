@@ -79,5 +79,24 @@ async function sendTicketCreatedEmails({ ticket, raiser, assignee, category, sub
     console.error('Error sending ticket creation email:', err.message);
   }
 }
+async function sendPasswordResetOtpEmail({ employeeName, employeeCode, email, otp }) {
+  await transporter.sendMail({
+    from: `"CACPL IT Helpdesk" <${process.env.SMTP_USER}>`,
+    to: email,
+    subject: `[CACPL AMS] Password Reset OTP: ${otp}`,
+    html: `
+      <div style="font-family:Arial,sans-serif;font-size:14px;color:#1e293b;max-width:480px;">
+        <p>Dear <strong>${employeeName}</strong> (${employeeCode}),</p>
+        <p>Use the 6-digit One-Time Password (OTP) below to reset your Asset &amp; IT Helpdesk portal password:</p>
+        <div style="margin:18px 0;padding:14px 20px;background:#eff6ff;border:1px dashed #2563eb;border-radius:8px;text-align:center;font-size:26px;font-weight:bold;letter-spacing:6px;color:#1d4ed8;">
+          ${otp}
+        </div>
+        <p style="font-size:12px;color:#64748b;">This OTP expires in <strong>10 minutes</strong>. If you did not request this reset, please ignore this email.</p>
+      </div>
+    `,
+  });
+}
 
-module.exports = { sendTicketCreatedEmails };
+module.exports = { sendTicketCreatedEmails, sendPasswordResetOtpEmail };
+
+

@@ -99,10 +99,21 @@ export default function TicketListDetails() {
       .get(API_URLS.getITResourceAll)
       .then((res) => {
         const itStaff = res.data?.data || [];
+       // console.log("itStaff", itStaff)
         setItStaffList(itStaff);
         if (itStaff.some((emp) => String(emp.id) === loggedInId)) {
           setIsITDept(true);
         }
+
+        // Keep only real Filtered IT staff (exclude IT Stock, Scrap, Common/No User accounts)
+        const filteredItStaff = itStaff.filter((emp) => {
+          const code = String(emp.employeeCode || '').trim();
+          const email = String(emp.email || '').toLowerCase();
+          return code.startsWith('030') && email.endsWith('@cacplglobal.com');
+        });
+       // console.log("filtered It Staff", filteredItStaff)
+        setItStaffList(filteredItStaff);
+
       })
       .catch((err) => console.error('Error checking IT department:', err));
   }, [loggedInId]);
@@ -192,7 +203,7 @@ export default function TicketListDetails() {
           status: statusFilter !== 'All' ? statusFilter : undefined,
           kpiStatus: kpiStatusFilter !== 'All' ? kpiStatusFilter : undefined,
           employeeId: loggedInId || undefined,
-         queueScope: !canSeeAllTabs ? 'my' : activeTab === 'all' ? 'assigned' : activeTab,
+          queueScope: !canSeeAllTabs ? 'my' : activeTab === 'all' ? 'assigned' : activeTab,
           fromDate: fromDate || undefined,
           toDate: toDate || undefined,
         },
@@ -221,7 +232,7 @@ export default function TicketListDetails() {
     } catch (err) {
       console.error('Export failed:', err);
       showAlert.warning('Failed to export Helpdesk report.');
-      
+
     } finally {
       setIsExporting(false);
     }
