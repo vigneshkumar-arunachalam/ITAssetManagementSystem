@@ -72,7 +72,8 @@ export default function Login() {
     <div className="auth-page">
       <div className="auth-wrapper">
 
-       
+        {/* Left Brand Panel */}
+        
 
         {/* Right Interactive Auth Panel */}
         <div className="auth-form-panel">

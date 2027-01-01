@@ -37,6 +37,8 @@ export default function CreateTicket({ onSuccess, onCancel } = {}) {
     const [loading, setLoading] = useState(false);
     const [ticketLoading, setTicketLoading] = useState(Boolean(id));
     const [ticketError, setTicketError] = useState('');
+    const [userAssets, setUserAssets] = useState([]);
+
 
     const [formData, setFormData] = useState({
         ticketTypeID: '',
@@ -98,9 +100,12 @@ export default function CreateTicket({ onSuccess, onCancel } = {}) {
                     : '';
 
 
-                const assetID = getAssetByEmployeeCodeRes.data?.data?.[0]?.assetID || '';
+                // const assetID = getAssetByEmployeeCodeRes.data?.data?.[0]?.assetID || '';
+                const fetchedUserAssets = getAssetByEmployeeCodeRes.data?.data || [];
+                setUserAssets(fetchedUserAssets);
+
                 if (!isEditing) {
-                    setFormData((prev) => ({ ...prev, assetID, locationId: prev.locationId || empLocId, }));
+                    setFormData((prev) => ({ ...prev, assetID: '', locationId: prev.locationId || empLocId, }));
                 }
                 setTicketCategories(ticketCategoriesRes.data.data || []);
             } catch (error) {
@@ -230,7 +235,8 @@ export default function CreateTicket({ onSuccess, onCancel } = {}) {
         const categoryId = e.target.value;
         let autoITResource = '';
         if (categoryId === '1') {
-            autoITResource = defaultHardwareLeadByLocation[String(formData.locationId)] || '6627';
+            // autoITResource = defaultHardwareLeadByLocation[String(formData.locationId)] || '6627';
+            autoITResource = String(formData.locationId) === '147' ? '6627' : '6363';
         } else if (categoryId === '3') {
             autoITResource = VEERAMANI_ID;
         }
@@ -241,6 +247,7 @@ export default function CreateTicket({ onSuccess, onCancel } = {}) {
             ...prev,
             ticketTypeID: categoryId,
             ticketSubCategoryId: '',
+            assetID: '',
             ITResourceId: autoITResource,
             issueTypeId: '',
             userPriorityId: '',
@@ -253,9 +260,32 @@ export default function CreateTicket({ onSuccess, onCancel } = {}) {
         setIssueTypeList([]);
 
         const selectedSub = subCategoryList.find((item) => String(item.id) === String(subId));
+        const subName = String(selectedSub?.subCategoryName || '').trim().toLowerCase();
+
         const assignedIds = selectedSub?.ITResourceIds
             ? selectedSub.ITResourceIds.split(',').map((idStr) => idStr.trim())
             : [];
+
+        // Match user's asset ONLY if it corresponds to the selected Sub Category (Laptop vs Desktop)
+        let matchedAssetID = '';
+        if (String(formData.ticketTypeID) === '1' && (subName === 'laptop' || subName === 'desktop')) {
+            const matchedAsset = userAssets.find((asset) => {
+                const code = String(asset.assetID || '').toLowerCase();
+                const typeName = String(
+                    asset.subCategoryName || asset.hardwareTypeName || asset.assetTypeName || asset.assetType || ''
+                ).toLowerCase();
+
+                if (subName === 'laptop') {
+                    return typeName.includes('laptop') || code.includes('-lap-') || code.includes('lap');
+                }
+                if (subName === 'desktop') {
+                    return typeName.includes('desktop') || code.includes('-dsk-') || code.includes('-dt-') || code.includes('desk');
+                }
+                return false;
+            });
+
+            matchedAssetID = matchedAsset?.assetID || '';
+        }
 
         setFormData((prev) => {
             let updatedITResource = prev.ITResourceId;
@@ -266,7 +296,9 @@ export default function CreateTicket({ onSuccess, onCancel } = {}) {
                 updatedITResource =
                     assignedIds.length === 1
                         ? assignedIds[0]
-                        : defaultHardwareLeadByLocation[String(prev.locationId)] || '6627';
+                        : String(prev.locationId) === '147'
+                            ? '6627'
+                            : '6363';
             }
 
             return {
@@ -275,9 +307,12 @@ export default function CreateTicket({ onSuccess, onCancel } = {}) {
                 issueTypeId: '',
                 userPriorityId: '',
                 ITResourceId: updatedITResource,
+                assetID: matchedAssetID, // Maps matching Laptop/Desktop asset, or clears ('') if none exists
             };
         });
     };
+
+
 
     // 3rd Dropdown: Issue Type Change (Auto-fills Priority, SLA Date & Issue-Specific IT Resource)
     const handleIssueTypeChange = (e) => {
@@ -337,8 +372,16 @@ export default function CreateTicket({ onSuccess, onCancel } = {}) {
             return 'Please select a Sub Category.';
         }
 
-        if (issueTypeList.length > 0 && !String(formData.issueTypeId || '').trim()) {
+        if (
+            !isOtherSubCategory &&
+            issueTypeList.length > 0 &&
+            !String(formData.issueTypeId || '').trim()
+        ) {
             return 'Please select an Issue Type.';
+        }
+
+        if (isOtherSubCategory && !String(formData.otherIssueDescription || '').trim()) {
+            return 'Please enter the Others Issue-Detail.';
         }
 
         if (otherSelectedIssueBool && !String(formData.otherIssueDescription || '').trim()) {
@@ -364,7 +407,7 @@ export default function CreateTicket({ onSuccess, onCancel } = {}) {
         e.preventDefault();
         const validationError = validateTicketForm();
         if (validationError) {
-            console.log("..validationError..",validationError);
+            console.log("..validationError..", validationError);
             showAlert.warning(validationError, 'Missing Required Field');
             return;
         }
@@ -403,6 +446,10 @@ export default function CreateTicket({ onSuccess, onCancel } = {}) {
     const selectedSubObj = subCategoryList.find(
         (item) => String(item.id) === String(formData.ticketSubCategoryId)
     );
+    const isOtherSubCategory = String(selectedSubObj?.subCategoryName || '')
+        .trim()
+        .toLowerCase()
+        .includes('other');
     const categoryId = String(formData.ticketTypeID);
     const hardwareCategoryBool = categoryId === '1';
     const generalCategoryBool = categoryId === '3';
@@ -473,6 +520,7 @@ export default function CreateTicket({ onSuccess, onCancel } = {}) {
                     lapDeskFlag={lapDeskFlag}
                     SLAFlag={SLAFlag}
                     otherSelectedIssueBool={otherSelectedIssueBool}
+                    otherSubCategory={isOtherSubCategory}
                     isEditing={isEditing}
                     handleCategoryChange={handleCategoryChange}
                     handleSubCategoryChange={handleSubCategoryChange}

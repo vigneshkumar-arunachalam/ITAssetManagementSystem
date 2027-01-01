@@ -11,13 +11,14 @@ export default function TicketFormFields({
   filteredITResources,
   itResourceList,
   allEmployeesList,
-  defaultHardwareLeadByLocation,
+  
   generalCategoryBool,
   categoryBool,
   hardwareCategoryBool,
   lapDeskFlag,
   SLAFlag,
-  otherSelectedIssueBool,
+  // otherSelectedIssueBool,
+  otherSubCategory,
   isEditing,
   handleCategoryChange,
   handleSubCategoryChange,
@@ -100,8 +101,8 @@ export default function TicketFormFields({
           </div>
         )}
 
-        {/* Other Issue Description */}
-        {otherSelectedIssueBool === true && generalCategoryBool === false && (
+        {/* Other Issue Description  otherSelectedIssueBool */}
+        { otherSubCategory === true && generalCategoryBool === false && (
           <div className="ct-form-group">
             <label className="ct-label">Others Issue-Detail</label>
             <input
@@ -119,39 +120,41 @@ export default function TicketFormFields({
             />
           </div>
         )}
-                {/* Location */}
-        {generalCategoryBool === false && (
-          <div className="ct-form-group">
-            <label className="ct-label">
-              Location<span className="ct-mandat">*</span>
-            </label>
-            <select
-              name="locationId"
-              value={formData.locationId}
-              onChange={(event) => {
-                const locationId = event.target.value;
-                setFormData((previous) => ({
-                  ...previous,
-                  locationId,
-                  ...(previous.ticketTypeID === '1'
-                    ? {
-                        ITResourceId: defaultHardwareLeadByLocation[locationId] || '6627',
-                      }
-                    : {}),
-                }));
-              }}
-              className="ct-select"
-              required
-            >
-              <option value="">Select Location</option>
-              {locations.map((type) => (
-                <option key={type.id} value={type.id}>
-                  {type.locationName}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
+          
+          {/* Location */}
+{generalCategoryBool === false && (
+  <div className="ct-form-group">
+    <label className="ct-label">
+      Location<span className="ct-mandat">*</span>
+    </label>
+    <select 
+      name="locationId"
+      value={formData.locationId}
+      onChange={(event) => {
+        const locationId = event.target.value;
+        setFormData((previous) => ({
+          ...previous,
+          locationId,
+          ...(String(previous.ticketTypeID) === '1'
+            ? {
+                ITResourceId: String(locationId) === '147' ? '6627' : '6363',
+              }
+            : {}),
+        }));
+      }}
+      className="ct-select"
+      required
+    >
+      <option value="">Select Location</option>
+      {locations.map((type) => (
+        <option key={type.id} value={type.id}>
+          {type.locationName}
+        </option>
+      ))}
+    </select>
+  </div>
+)}
+
 
         {/* Remarks */}
         {generalCategoryBool === false && (
@@ -176,10 +179,10 @@ export default function TicketFormFields({
         )}
 
         {/* SLA Priority */}
-        {generalCategoryBool === false && categoryBool === true && SLAFlag === true && (
+        {generalCategoryBool === false && categoryBool === true && (SLAFlag || otherSubCategory) && (
           <div className="ct-form-group">
             <label className="ct-label">SLA-Priority</label>
-            <select
+            <select 
               name="ITPriorityId"
               value={formData.ITPriorityId}
               onChange={(e) =>
@@ -203,7 +206,7 @@ export default function TicketFormFields({
         )}
 
         {/* SLA Closing Date */}
-        {generalCategoryBool === false && categoryBool === true && SLAFlag === true && (
+        {generalCategoryBool === false && categoryBool === true && (SLAFlag || otherSubCategory) && (
           <div className="ct-form-group">
             <label className="ct-label">SLA-Closing Date</label>
             <input
@@ -223,10 +226,10 @@ export default function TicketFormFields({
         )}
 
         {/* IT Resource (Always includes auto-assigned Issue Type engineer even if outside sub-category list) */}
-        {generalCategoryBool === false && categoryBool === true && SLAFlag === true && (
+        {generalCategoryBool === false && categoryBool === true && (SLAFlag || otherSubCategory) && (
           <div className="ct-form-group">
             <label className="ct-label">IT Resource</label>
-            <select
+            <select disabled
               name="ITResourceId"
               value={String(formData.ITResourceId || '')}
               onChange={(e) =>

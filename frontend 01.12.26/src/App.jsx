@@ -68,15 +68,27 @@ function MainLayout() {
     .map((part) => part[0].toUpperCase())
     .join('');
 
+  // const handleLogout = () => {
+  //   localStorage.removeItem('token');
+  //   localStorage.removeItem('user');
+  //   localStorage.removeItem('isAuthenticated');
+  //   localStorage.removeItem('name');
+  //   localStorage.removeItem('role');
+  //   sessionStorage.clear();
+  //   navigate('/');
+  // };
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    localStorage.removeItem('isAuthenticated');
-    localStorage.removeItem('name');
-    localStorage.removeItem('role');
-    sessionStorage.clear();
-    navigate('/');
-  };
+  localStorage.removeItem('employeeCode');
+  localStorage.removeItem('employeeID');
+  localStorage.removeItem('token');
+  localStorage.removeItem('user');
+  localStorage.removeItem('isAuthenticated');
+  localStorage.removeItem('name');
+  localStorage.removeItem('role');
+  sessionStorage.clear();
+  navigate('/login', { replace: true }); // or navigate('/', { replace: true }) if '/' is your Login page
+};
+
 
   return (
     <div className="app-shell">

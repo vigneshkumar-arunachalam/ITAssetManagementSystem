@@ -1,16 +1,16 @@
 const nodemailer = require('nodemailer');
 
 const transporter = nodemailer.createTransport({
-  host: process.env.SMTP_HOST || 'smtp.office365.com',
+  host: process.env.SMTP_HOST || 'https://office365.com',
   port: Number(process.env.SMTP_PORT || 587),
-  secure: false, // false for port 587 (STARTTLS)
+  secure: false, // true only for port 465, false for port 587 (STARTTLS)
+  requireTLS: true,
   auth: {
     user: process.env.SMTP_USER,
     pass: process.env.SMTP_PASS,
   },
   tls: {
-    ciphers: 'SSLv3',
-    rejectUnauthorized: false,
+    minVersion: 'TLSv1.2',
   },
 });
 
@@ -18,6 +18,11 @@ const priorityMap = { 1: 'High', 2: 'Medium', 3: 'Low' };
 
 async function sendTicketCreatedEmails({ ticket, raiser, assignee, category, subCategory, issueType, location }) {
   try {
+    if (!process.env.SMTP_USER || !process.env.SMTP_PASS) {
+      console.error('❌ Email skipped: SMTP_USER or SMTP_PASS is missing in .env');
+      return;
+    }
+
     const ticketNo = ticket.ticketNumber || `TKT-${ticket.id}`;
     const priorityText = priorityMap[ticket.ITPriorityId] || 'Medium';
     const slaDateText = ticket.ITClosingDate ? String(ticket.ITClosingDate).slice(0, 10) : '—';
@@ -42,8 +47,9 @@ async function sendTicketCreatedEmails({ ticket, raiser, assignee, category, sub
 
     // 1. Email to Ticket Raiser
     if (raiser?.email) {
-      mailTasks.push(
-        transporter.sendMail({
+      mailTasks.push({
+        recipient: raiser.email,
+        promise: transporter.sendMail({
           from: `"CACPL IT Helpdesk" <${process.env.SMTP_USER}>`,
           to: raiser.email,
           subject: `[IT Helpdesk] Ticket Created: ${ticketNo} - ${issueSummary}`,
@@ -53,14 +59,15 @@ async function sendTicketCreatedEmails({ ticket, raiser, assignee, category, sub
             ${detailsTable}
             <p style="font-family:Arial,sans-serif;font-size:12px;color:#64748b;margin-top:16px;">This is an automated notification from CACPL IT Helpdesk.</p>
           `,
-        })
-      );
+        }),
+      });
     }
 
     // 2. Email to Assigned IT Engineer
     if (assignee?.email) {
-      mailTasks.push(
-        transporter.sendMail({
+      mailTasks.push({
+        recipient: assignee.email,
+        promise: transporter.sendMail({
           from: `"CACPL IT Helpdesk" <${process.env.SMTP_USER}>`,
           to: assignee.email,
           subject: `[Action Required] New Ticket Assigned: ${ticketNo} (${priorityText})`,
@@ -70,15 +77,32 @@ async function sendTicketCreatedEmails({ ticket, raiser, assignee, category, sub
             ${detailsTable}
             <p style="font-family:Arial,sans-serif;font-size:12px;color:#64748b;margin-top:16px;">Please update the ticket status in the IT Helpdesk portal.</p>
           `,
-        })
-      );
+        }),
+      });
     }
 
-    await Promise.allSettled(mailTasks);
+    if (mailTasks.length === 0) {
+      console.warn('⚠️ No valid recipient emails found for ticket:', ticketNo, {
+        raiserEmail: raiser?.email,
+        assigneeEmail: assignee?.email,
+      });
+      return;
+    }
+
+    const results = await Promise.allSettled(mailTasks.map((t) => t.promise));
+    results.forEach((result, index) => {
+      const recipient = mailTasks[index].recipient;
+      if (result.status === 'fulfilled') {
+        console.log(`✅ Ticket email sent to ${recipient}:`, result.value.messageId);
+      } else {
+        console.error(`❌ Ticket email failed for ${recipient}:`, result.reason?.message || result.reason);
+      }
+    });
   } catch (err) {
-    console.error('Error sending ticket creation email:', err.message);
+    console.error('❌ Error sending ticket creation email:', err.message);
   }
 }
+
 async function sendPasswordResetOtpEmail({ employeeName, employeeCode, email, otp }) {
   await transporter.sendMail({
     from: `"CACPL IT Helpdesk" <${process.env.SMTP_USER}>`,
@@ -97,6 +121,7 @@ async function sendPasswordResetOtpEmail({ employeeName, employeeCode, email, ot
   });
 }
 
-module.exports = { sendTicketCreatedEmails, sendPasswordResetOtpEmail };
-
-
+module.exports = {
+  sendTicketCreatedEmails,
+  sendPasswordResetOtpEmail,
+};

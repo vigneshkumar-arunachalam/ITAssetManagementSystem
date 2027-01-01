@@ -10,8 +10,10 @@
 
 .auth-wrapper {
   display: grid;
-  grid-template-columns: 1.05fr 1fr;
-  width: 100%;
+  /* grid-template-columns: 1.05fr 1fr;
+  width: 100%; */
+   grid-template-columns: 1.05fr 0fr;
+  width: 25%;
   max-width: 880px;
   background: #ffffff;
   border-radius: 18px;

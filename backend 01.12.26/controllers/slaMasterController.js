@@ -58,10 +58,33 @@ exports.createSLAMaster = async (req, res) => {
         });
       }
     } else {
-      if (!issueTypeId || !locationId || !remark || !String(remark).trim()) {
+      let isOtherSubCategory = false;
+      const otherDescription = String(otherIssueDescription || '').trim();
+      const subCategoryId = Number(ticketSubCategoryId);
+
+      if (!issueTypeId && otherDescription && Number.isInteger(subCategoryId)) {
+        const subCategory = await TicketSubCategoryMaster.findOne({
+          where: {
+            id: subCategoryId,
+            ticketCategoryId: Number(ticketTypeID),
+          },
+          attributes: ['subCategoryName'],
+        });
+        isOtherSubCategory = String(subCategory?.subCategoryName || '')
+          .trim()
+          .toLowerCase()
+          .includes('other');
+      }
+
+      const missingFields = [];
+      if (!issueTypeId && !isOtherSubCategory) missingFields.push('issueTypeId');
+      if (!locationId) missingFields.push('locationId');
+      if (!String(remark || '').trim()) missingFields.push('remark');
+
+      if (missingFields.length > 0) {
         return res.status(400).json({
           success: false,
-          message: 'issueTypeId, locationId, and remark are required',
+          message: `Required fields missing: ${missingFields.join(', ')}. An issue type may be omitted only when an Other subcategory and its details are provided.`,
         });
       }
     }

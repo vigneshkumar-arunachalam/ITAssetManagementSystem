@@ -85,7 +85,7 @@ app.use(express.urlencoded({ extended: true, limit: "10mb" }));
 
 // Request logger
 app.use((req, res, next) => {
-    console.log(`➡️  ${req.method} ${req.originalUrl}`);
+// console.log(`➡️  ${req.method} ${req.originalUrl}`);
     next();
 });
 
@@ -149,23 +149,18 @@ const PORT = process.env.PORT || 5000;
 (async () => {
     try {
         await sequelize.authenticate();
-        console.log("✅ Database Connected");
+      //  console.log("✅ Database Connected");
 
         const db = require("./models");
-        console.log(
-            "📦 Models loaded:",
-            Object.keys(db).filter(
-                key => !["sequelize", "Sequelize"].includes(key)
-            )
-        );
+      //  console.log("📦 Models loaded:",Object.keys(db).filter(key => !["sequelize", "Sequelize"].includes(key)));
 
         app.listen(PORT, () => {
             if (IS_PRODUCTION) {
-                console.log(`🚀 Production Server Running on port: ${PORT}`);
-                console.log(`📌 Authentication Endpoint: ${BASE_URL}login`);
+           //     console.log(`🚀 Production Server Running on port: ${PORT}`);
+              //  console.log(`📌 Authentication Endpoint: ${BASE_URL}login`);
             } else {
-                console.log(`🚀 Local Server Running: http://localhost:${PORT}`);
-                console.log(`📌 Authentication Endpoint: http://localhost:${PORT}${BASE_URL}login`);
+               // console.log(`🚀 Local Server Running: http://localhost:${PORT}`);
+              //  console.log(`📌 Authentication Endpoint: http://localhost:${PORT}${BASE_URL}login`);
             }
         });
 
